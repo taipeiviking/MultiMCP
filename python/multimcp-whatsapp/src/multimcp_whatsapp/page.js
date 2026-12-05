@@ -277,6 +277,55 @@
         return s;
       });
     },
+
+    // The one write. Goes through the same action the composer's Send button
+    // uses, so the message is an ordinary message from the desktop client.
+    async sendMessage({ chat, message }) {
+      const C = collections();
+      const c = resolveChat(C, chat);
+      const text = String(message == null ? "" : message);
+      if (!text.trim()) throw new Error("message is empty — nothing was sent");
+      if (socketState().state !== "CONNECTED") {
+        throw new Error("WhatsApp Desktop is offline — nothing was sent. Check the connection and try again.");
+      }
+      const A = req("WAWebSendTextMsgChatAction");
+      if (typeof A.sendTextMsgToChat !== "function") {
+        throw new Error("WhatsApp internals changed: send action not found (the connector needs an update) — nothing was sent");
+      }
+      const since = Math.floor(Date.now() / 1000) - 5;
+      const known = new Set(c.msgs.getModelsArray().map((m) => idStr(m.id)));
+      await A.sendTextMsgToChat(c, text, {});
+      // Confirm from the chat itself rather than trusting the call's return value:
+      // find the new outgoing message and wait briefly for the server ack.
+      const find = () =>
+        c.msgs
+          .getModelsArray()
+          .filter((m) => m.id.fromMe && !known.has(idStr(m.id)) && (m.t || 0) >= since && m.body === text)
+          .pop();
+      let m = null;
+      for (let i = 0; i < 40; i++) {
+        m = find();
+        if (m && m.ack >= 1) break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      const out = { chat: chatSummary(c) };
+      if (!m) {
+        out.status = "unconfirmed";
+        out.note = "WhatsApp accepted the request but the message did not appear in the chat. Do NOT resend automatically — ask the user to check WhatsApp.";
+        return out;
+      }
+      out.message = msgSummary(m, C);
+      if (m.ack < 0) {
+        out.status = "failed";
+        out.note = "WhatsApp reported a send error for this message.";
+      } else if (m.ack === 0) {
+        out.status = "queued";
+        out.note = "The message is in the chat and waiting to go out (WhatsApp shows a clock). Do not resend.";
+      } else {
+        out.status = m.ack >= 3 ? "read" : m.ack === 2 ? "delivered" : "sent";
+      }
+      return out;
+    },
   };
 
   const __wa = api;

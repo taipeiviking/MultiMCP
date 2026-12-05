@@ -13,6 +13,13 @@ const RISK_TEXT =
   "• While WhatsApp is running, other programs on this computer could reach your WhatsApp session the same way.\n" +
   "• This is not an official WhatsApp feature. Automated access is against WhatsApp's terms and carries a risk of account restrictions.";
 
+const SEND_RISK_TEXT =
+  "Allow the AI to send WhatsApp messages?\n\n" +
+  "• Messages go out from your own WhatsApp account and cannot be unsent by this app.\n" +
+  "• The AI is told to send only what you ask and to confirm first, but it can make mistakes — including picking the wrong chat.\n" +
+  "• Automated sending is what WhatsApp is most likely to act on; it raises the risk of your account being restricted.\n\n" +
+  "Reading and searching keep working with this off.";
+
 export default function WhatsAppCard({ status, onChanged }) {
   const [busy, setBusy] = useState(null); // label of the action in flight
   const [msg, setMsg] = useState(null); // { kind, text }
@@ -43,6 +50,16 @@ export default function WhatsAppCard({ status, onChanged }) {
   };
   const reconnect = () => run("Restarting WhatsApp…", () => api.whatsapp.connect());
   const toggleAutoRestart = (on) => run(null, () => api.whatsapp.setAutoRestart(on));
+  const toggleAllowSend = (on) => {
+    if (on && !window.confirm(SEND_RISK_TEXT)) return;
+    run(null, async () => {
+      await api.whatsapp.setAllowSend(on);
+      setMsg({
+        kind: "info",
+        text: "Sending " + (on ? "allowed" : "turned off") + " — write the Claude / Codex config below and restart the AI app for it to take effect.",
+      });
+    });
+  };
 
   const state = status.state;
   const dot = state === "connected" ? "ok" : state === "detached" || state === "signed-out" ? "expired" : "off";
@@ -113,6 +130,15 @@ export default function WhatsAppCard({ status, onChanged }) {
               disabled={!!busy}
             />
             Restart WhatsApp automatically when it was opened outside this app
+          </label>
+          <label className="muted small" style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6 }}>
+            <input
+              type="checkbox"
+              checked={!!status.allowSend}
+              onChange={(e) => toggleAllowSend(e.target.checked)}
+              disabled={!!busy}
+            />
+            Allow sending — let the AI send WhatsApp messages from your account (off = read-only)
           </label>
         </div>
       )}

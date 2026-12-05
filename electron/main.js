@@ -925,6 +925,7 @@ function registerIpc() {
   handle("whatsapp:disable", () => whatsapp.disable());
   handle("whatsapp:connect", () => whatsapp.connect({ force: true }));
   handle("whatsapp:setAutoRestart", ({ on }) => whatsapp.setAutoRestart(on));
+  handle("whatsapp:setAllowSend", ({ on }) => whatsapp.setAllowSend(on));
 
   // diagnostics
   handle("server:test", () => serverManager.testServer());

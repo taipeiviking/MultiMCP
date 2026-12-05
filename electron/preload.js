@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld("api", {
     disable: () => ipcRenderer.invoke("whatsapp:disable"),
     connect: () => ipcRenderer.invoke("whatsapp:connect"),
     setAutoRestart: (on) => ipcRenderer.invoke("whatsapp:setAutoRestart", { on }),
+    setAllowSend: (on) => ipcRenderer.invoke("whatsapp:setAllowSend", { on }),
   },
   server: {
     test: () => ipcRenderer.invoke("server:test"),

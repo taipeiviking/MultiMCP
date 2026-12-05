@@ -68,6 +68,9 @@ function settings() {
     // Default ON: a WhatsApp the user started themselves has no endpoint, and
     // the AI can only reach it after one restart.
     autoRestart: s.whatsappAutoRestart !== false,
+    // Default OFF: reading is the point of the connector; sending from the
+    // user's own account is a separate, explicit opt-in.
+    allowSend: s.whatsappAllowSend === true,
   };
 }
 
@@ -76,6 +79,7 @@ function bridgeEnv() {
     WHATSAPP_CDP_PORT: String(WHATSAPP_CDP_PORT),
     WHATSAPP_DATA_DIR: dataDir(),
     WHATSAPP_AUTO_RESTART: settings().autoRestart ? "1" : "0",
+    WHATSAPP_ALLOW_SEND: settings().allowSend ? "1" : "0",
   };
 }
 
@@ -122,8 +126,8 @@ function deriveState(enabled, st) {
 }
 
 async function getStatus() {
-  const { enabled, autoRestart } = settings();
-  const base = { enabled, autoRestart, port: WHATSAPP_CDP_PORT, serverSrc: serverSrcPath(), dataDir: dataDir() };
+  const { enabled, autoRestart, allowSend } = settings();
+  const base = { enabled, autoRestart, allowSend, port: WHATSAPP_CDP_PORT, serverSrc: serverSrcPath(), dataDir: dataDir() };
   if (!base.serverSrc) return Object.assign(base, { state: "unavailable" });
   // Off (the default for every user): answer without spawning the engine, so a
   // connector nobody enabled costs the dashboard nothing. A missing WhatsApp
@@ -165,7 +169,8 @@ async function enable() {
 // Turn the connector off AND close the endpoint (restart WhatsApp normally) —
 // "off" must mean nothing on this PC can reach the session any more.
 async function disable() {
-  credentials.patchSettings({ whatsappEnabled: false });
+  // Sending is re-armed deliberately each time, never inherited from last time.
+  credentials.patchSettings({ whatsappEnabled: false, whatsappAllowSend: false });
   log.info("whatsapp", "connector disabled");
   try {
     const r = await bridge("disconnect", [], CONNECT_TIMEOUT_MS);
@@ -180,8 +185,17 @@ function setAutoRestart(on) {
   return { ok: true };
 }
 
+// Takes effect for an AI client once its config entry is rewritten and the
+// client restarted (WHATSAPP_ALLOW_SEND is in CRITICAL_ENV, so the strip shows
+// "out of date" until then) — the send tool is registered at server start.
+function setAllowSend(on) {
+  credentials.patchSettings({ whatsappAllowSend: !!on });
+  log.info("whatsapp", "allow sending", { on: !!on });
+  return { ok: true };
+}
+
 // Env keys whose drift makes a written client-config entry stale.
-const CRITICAL_ENV = ["WHATSAPP_CDP_PORT", "WHATSAPP_DATA_DIR", "WHATSAPP_AUTO_RESTART"];
+const CRITICAL_ENV = ["WHATSAPP_CDP_PORT", "WHATSAPP_DATA_DIR", "WHATSAPP_AUTO_RESTART", "WHATSAPP_ALLOW_SEND"];
 
 // The client-config entry, or null when it should not exist. Present whenever
 // the connector is enabled — not only while WhatsApp happens to be running —
@@ -232,6 +246,7 @@ module.exports = {
   enable,
   disable,
   setAutoRestart,
+  setAllowSend,
   prewarm,
   buildEntryParts,
   dataDir,

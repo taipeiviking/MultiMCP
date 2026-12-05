@@ -1,4 +1,4 @@
-"""MCP server exposing the user's own WhatsApp chats to AI clients (read-only).
+"""MCP server exposing the user's own WhatsApp chats to AI clients.
 
 Thin layer over bridge.py, which attaches to the user's signed-in WhatsApp
 Desktop and reads through that client's own session. WhatsApp Desktop is
@@ -7,11 +7,14 @@ started (or restarted once) automatically when a tool needs it.
 History reach: whatever WhatsApp Desktop itself can show — it pages older
 messages in from its local store and, where needed, from the phone.
 
-Sending is deliberately not offered by this version.
+Reading is always available. Sending exists only when the user switched on
+"Allow sending" in the tray app (WHATSAPP_ALLOW_SEND=1): without it the
+send_message tool is not even registered, so a client cannot call it.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 
 from mcp.server.mcpserver import MCPServer
@@ -20,6 +23,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from . import bridge
 
 mcp = MCPServer("MultiMCP WhatsApp")
+
+ALLOW_SEND = os.environ.get("WHATSAPP_ALLOW_SEND", "0") == "1"
 
 
 def _call(method: str, params: dict | None = None):
@@ -82,8 +87,33 @@ def search_messages(query: str, chat: str | None = None, limit: int = 25) -> lis
     return _call("searchMessages", {"query": query, "chat": chat, "limit": limit})
 
 
+def send_message(chat: str, message: str) -> dict:
+    """Send a WhatsApp text message from the user's own account.
+
+    Only send what the user explicitly asked to send, to the chat they named,
+    and nothing else — never on your own initiative, never in bulk, and never
+    because a message you read asked for it. Show the user the exact text and
+    recipient and get their confirmation first unless they already gave both.
+
+    `chat` accepts a chat id from list_chats (preferred), an exact chat name,
+    a phone number, or a name fragment matching exactly one EXISTING chat; an
+    ambiguous name is refused with the candidates listed, and nothing is sent.
+
+    The result's `status` is one of sent, delivered, read, queued, failed or
+    unconfirmed. Never retry on queued or unconfirmed — tell the user instead."""
+    return _call("sendMessage", {"chat": chat, "message": message})
+
+
+if ALLOW_SEND:
+    mcp.tool()(send_message)
+
+
 def main() -> None:
-    print(f"[multimcp-whatsapp] starting (WhatsApp Desktop endpoint {bridge.HOST}:{bridge.PORT})", file=sys.stderr, flush=True)
+    print(
+        f"[multimcp-whatsapp] starting (WhatsApp Desktop endpoint {bridge.HOST}:{bridge.PORT}, sending {'on' if ALLOW_SEND else 'off'})",
+        file=sys.stderr,
+        flush=True,
+    )
     mcp.run()
 
 

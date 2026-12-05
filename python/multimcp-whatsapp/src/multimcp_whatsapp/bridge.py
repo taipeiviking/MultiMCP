@@ -25,6 +25,7 @@ Environment:
   WHATSAPP_CDP_PORT      pinned debugging port (default 7585; 7583 Signal, 7584 Telegram)
   WHATSAPP_DATA_DIR      lock file + logs (default ~/.multimcp/whatsapp)
   WHATSAPP_AUTO_RESTART  "0" = never restart a running WhatsApp, fail with instructions instead
+  WHATSAPP_ALLOW_SEND    "1" = server.py also registers send_message (read by server.py, not here)
 
 CLI (used by the tray app; prints one JSON object):
   multimcp-whatsapp-bridge status       no side effects
