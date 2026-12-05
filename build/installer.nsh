@@ -42,8 +42,20 @@
   ; unrelated Java/Python apps. Missing pythonw here left the daemon locking the
   ; venv and made an upgrade fail with "Failed to uninstall old application
   ; files".
-  nsExec::Exec `powershell -NoProfile -NonInteractive -Command "Get-Process java,python,pythonw,uv -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '$INSTDIR\*' } | Stop-Process -Force -ErrorAction SilentlyContinue"`
-  Sleep 500
+  ;
+  ; v0.11.0: this used `Get-Process ... | Where Path -like '$INSTDIR\*'`, which
+  ; NEVER matched anything. NSIS is a 32-bit program, so `powershell` here is the
+  ; 32-bit one, and 32-bit PowerShell cannot read the Path of 64-bit processes
+  ; (it comes back empty) — observed live: 0 of 10 lockers matched and the
+  ; upgrade failed with "Failed to uninstall old application files". CIM's
+  ; ExecutablePath works regardless of bitness. It also no longer lists names:
+  ; ANYTHING running from our install dir locks files (uvx.exe, launched by the
+  ; AI clients for the Google connector, was missing from the old list). The
+  ; uninstaller itself is excluded. Side effect, by design: MCP servers that an
+  ; open Claude Desktop / Codex started from this folder are stopped too; those
+  ; apps need a restart after an upgrade.
+  nsExec::Exec `powershell -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -like '$INSTDIR\*' -and $$_.Name -notlike 'Uninstall*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  Sleep 1500 ; let Windows release the file handles of what was just stopped
 !macroend
 
 !macro GWM_StopApp
