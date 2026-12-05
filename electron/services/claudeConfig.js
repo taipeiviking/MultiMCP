@@ -9,6 +9,7 @@ const serverManager = require("./serverManager");
 const noBrowser = require("./noBrowser");
 const signal = require("./signal");
 const telegram = require("./telegram");
+const whatsapp = require("./whatsapp");
 const log = require("./logger");
 
 // The key in claude_desktop_config.json IS the connector name Claude shows in its
@@ -22,6 +23,7 @@ const SERVER_KEY = "MultiMCP";
 // lifecycle; sharing a key would couple their staleness and their restarts.
 const SIGNAL_SERVER_KEY = "MultiMCP-Signal";
 const TELEGRAM_SERVER_KEY = "MultiMCP-Telegram";
+const WHATSAPP_SERVER_KEY = "MultiMCP-WhatsApp";
 
 // Older names we must clean up when we (re)write the entry - otherwise Claude would
 // list the connector twice, and the stale one would still spawn a second server.
@@ -133,7 +135,7 @@ function verifyOnDisk(p, desired, preservedServers) {
 
 // Every key this app owns in the user's config. Anything else in mcpServers is
 // the user's and must never be touched.
-const MANAGED_KEYS = [SERVER_KEY, SIGNAL_SERVER_KEY, TELEGRAM_SERVER_KEY];
+const MANAGED_KEYS = [SERVER_KEY, SIGNAL_SERVER_KEY, TELEGRAM_SERVER_KEY, WHATSAPP_SERVER_KEY];
 
 async function buildEntry() {
   const { clientId, credentialsDir } = await credentials.getClientConfig();
@@ -222,6 +224,8 @@ async function desiredEntries() {
   if (sig) entries.push({ key: SIGNAL_SERVER_KEY, entry: sig, critical: signal.CRITICAL_ENV });
   const tg = await telegram.buildEntryParts();
   if (tg) entries.push({ key: TELEGRAM_SERVER_KEY, entry: tg, critical: telegram.CRITICAL_ENV });
+  const wa = await whatsapp.buildEntryParts();
+  if (wa) entries.push({ key: WHATSAPP_SERVER_KEY, entry: wa, critical: whatsapp.CRITICAL_ENV });
   return entries;
 }
 
@@ -468,4 +472,5 @@ module.exports = {
   SERVER_KEY,
   SIGNAL_SERVER_KEY,
   TELEGRAM_SERVER_KEY,
+  WHATSAPP_SERVER_KEY,
 };

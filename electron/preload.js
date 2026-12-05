@@ -63,6 +63,13 @@ contextBridge.exposeInMainWorld("api", {
     portalComplete: (code) => ipcRenderer.invoke("telegramPortal:complete", { code }),
     portalCancel: () => ipcRenderer.invoke("telegramPortal:cancel"),
   },
+  whatsapp: {
+    status: () => ipcRenderer.invoke("whatsapp:status"),
+    enable: () => ipcRenderer.invoke("whatsapp:enable"),
+    disable: () => ipcRenderer.invoke("whatsapp:disable"),
+    connect: () => ipcRenderer.invoke("whatsapp:connect"),
+    setAutoRestart: (on) => ipcRenderer.invoke("whatsapp:setAutoRestart", { on }),
+  },
   server: {
     test: () => ipcRenderer.invoke("server:test"),
   },

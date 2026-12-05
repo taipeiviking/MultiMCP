@@ -36,6 +36,7 @@ const signalCapture = require("./services/signalCapture");
 const signalImport = require("./services/signalImport");
 const telegram = require("./services/telegram");
 const telegramPortal = require("./services/telegramPortal");
+const whatsapp = require("./services/whatsapp");
 const tokenGuard = require("./services/tokenGuard");
 const guidance = require("./services/guidance");
 const backup = require("./services/backup");
@@ -118,6 +119,9 @@ function bootstrap() {
     // (which flashes a console), and so first sign-in doesn't wait on a sync.
     signal.prewarm();
     telegram.prewarm();
+    // WhatsApp: sync its venv, and if the connector is on and WhatsApp is already
+    // running without our endpoint, reconnect it now (see whatsapp.prewarm).
+    whatsapp.prewarm();
     createTray();
     const startHidden =
       process.argv.includes("--hidden") ||
@@ -913,6 +917,14 @@ function registerIpc() {
   handle("telegramPortal:requestCode", ({ phone }) => telegramPortal.requestWebCode(phone));
   handle("telegramPortal:complete", ({ code }) => telegramPortal.completeSetup(code));
   handle("telegramPortal:cancel", () => telegramPortal.cancel());
+
+  // WhatsApp. No account to link: the connector attaches to the user's signed-in
+  // WhatsApp Desktop. Enable/disable is the whole setup; see services/whatsapp.js.
+  handle("whatsapp:status", () => whatsapp.getStatus());
+  handle("whatsapp:enable", () => whatsapp.enable());
+  handle("whatsapp:disable", () => whatsapp.disable());
+  handle("whatsapp:connect", () => whatsapp.connect({ force: true }));
+  handle("whatsapp:setAutoRestart", ({ on }) => whatsapp.setAutoRestart(on));
 
   // diagnostics
   handle("server:test", () => serverManager.testServer());

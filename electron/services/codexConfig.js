@@ -17,6 +17,7 @@ const serverManager = require("./serverManager");
 const noBrowser = require("./noBrowser");
 const signal = require("./signal");
 const telegram = require("./telegram");
+const whatsapp = require("./whatsapp");
 const tomlEdit = require("./tomlEdit");
 const log = require("./logger");
 
@@ -29,6 +30,8 @@ const SIGNAL_SERVER_KEY = "MultiMCP-Signal";
 const SIGNAL_TABLE_PATH = ["mcp_servers", SIGNAL_SERVER_KEY];
 const TELEGRAM_SERVER_KEY = "MultiMCP-Telegram";
 const TELEGRAM_TABLE_PATH = ["mcp_servers", TELEGRAM_SERVER_KEY];
+const WHATSAPP_SERVER_KEY = "MultiMCP-WhatsApp";
+const WHATSAPP_TABLE_PATH = ["mcp_servers", WHATSAPP_SERVER_KEY];
 
 // The old connector name. A config.toml that still has [mcp_servers.google_workspace]
 // was written by an older build of ours. Left in place, Codex spawns BOTH servers,
@@ -113,6 +116,9 @@ const SIGNAL_SENTINELS = {
 };
 const TELEGRAM_SENTINELS = {
   begin: "# >>> MultiMCP-Telegram (managed by Google Workspace Manager) - regenerated on write, do not edit",
+};
+const WHATSAPP_SENTINELS = {
+  begin: "# >>> MultiMCP-WhatsApp (managed by Google Workspace Manager) - regenerated on write, do not edit",
 };
 
 // Env keys that must match for an existing entry to count as up to date. Same
@@ -209,6 +215,7 @@ async function buildExtraEntry(svc) {
 const EXTRA_SERVERS = [
   { key: SIGNAL_SERVER_KEY, tablePath: SIGNAL_TABLE_PATH, sentinels: SIGNAL_SENTINELS, svc: signal },
   { key: TELEGRAM_SERVER_KEY, tablePath: TELEGRAM_TABLE_PATH, sentinels: TELEGRAM_SENTINELS, svc: telegram },
+  { key: WHATSAPP_SERVER_KEY, tablePath: WHATSAPP_TABLE_PATH, sentinels: WHATSAPP_SENTINELS, svc: whatsapp },
 ];
 
 async function writeServerEntry() {
@@ -597,8 +604,10 @@ module.exports = {
   SERVER_KEY,
   SIGNAL_SERVER_KEY,
   TELEGRAM_SERVER_KEY,
+  WHATSAPP_SERVER_KEY,
   CODEX_MCP_PORT,
   SENTINELS,
   SIGNAL_SENTINELS,
   TELEGRAM_SENTINELS,
+  WHATSAPP_SENTINELS,
 };

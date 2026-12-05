@@ -96,6 +96,17 @@
           "!**/dist/**",
           "!**/.venv/**"
         ]
+      },
+      {
+        "from": "python/multimcp-whatsapp",
+        "to": "mcp-whatsapp",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!**/dist/**",
+          "!**/.venv/**"
+        ]
       }
     ],
     "win": {

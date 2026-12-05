@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import AccountCard from "./AccountCard.jsx";
 import SignalCard from "./SignalCard.jsx";
 import TelegramCard from "./TelegramCard.jsx";
+import WhatsAppCard from "./WhatsAppCard.jsx";
 import ImportSettings from "./ImportSettings.jsx";
 import GuidanceModal from "./GuidanceModal.jsx";
 
@@ -11,6 +12,7 @@ export default function Dashboard({ creds, onChangeCreds }) {
   const [accounts, setAccounts] = useState([]);
   const [signalStatus, setSignalStatus] = useState(null);
   const [telegramStatus, setTelegramStatus] = useState(null);
+  const [whatsappStatus, setWhatsappStatus] = useState(null);
   const [claude, setClaude] = useState(null);
   const [codex, setCodex] = useState(null);
   const [codexErr, setCodexErr] = useState("");
@@ -33,10 +35,11 @@ export default function Dashboard({ creds, onChangeCreds }) {
   }
 
   const refresh = useCallback(async () => {
-    const [a, s, t, c, x, gc, gx] = await Promise.all([
+    const [a, s, t, w, c, x, gc, gx] = await Promise.all([
       api.accounts.list(),
       api.signal?.status().catch(() => null),
       api.telegram?.status().catch(() => null),
+      api.whatsapp?.status().catch(() => null),
       api.claude.status(),
       api.codex?.status().catch(() => null),
       api.guidance?.status("claude").catch(() => null),
@@ -45,6 +48,7 @@ export default function Dashboard({ creds, onChangeCreds }) {
     setAccounts(a);
     setSignalStatus(s);
     setTelegramStatus(t);
+    setWhatsappStatus(w);
     setClaude(c);
     setCodex(x);
     setGuidance({ claude: gc, codex: gx });
@@ -208,6 +212,18 @@ export default function Dashboard({ creds, onChangeCreds }) {
         </div>
         <div className="account-list">
           <TelegramCard status={telegramStatus} onChanged={refresh} />
+        </div>
+      </section>
+
+      <section className="service">
+        <div className="service__head">
+          <h2>WhatsApp</h2>
+          <span className="muted small">
+            read &amp; search your WhatsApp chats from the AI, through WhatsApp Desktop — beta
+          </span>
+        </div>
+        <div className="account-list">
+          <WhatsAppCard status={whatsappStatus} onChanged={refresh} />
         </div>
       </section>
 
