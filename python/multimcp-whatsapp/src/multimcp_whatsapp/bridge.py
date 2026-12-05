@@ -143,14 +143,65 @@ def _kill() -> None:
     time.sleep(1.0)  # let WebView2 release the profile lock before relaunch
 
 
-def _launch_with_endpoint() -> None:
+def _user_environment() -> dict[str, str]:
+    """The user's full, fresh environment (what Explorer would give a new app).
+
+    We must NOT hand WhatsApp our own environment: AI clients start MCP servers
+    with a stripped one (no ProgramData, no ProgramFiles(x86), ...). WhatsApp
+    inherits whatever we pass and keeps it for as long as it runs — observed
+    live: Windows components under it then created a literal "%ProgramData%"
+    folder in the working directory. So build the real one from the user token.
+    """
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        adv = ctypes.WinDLL("advapi32", use_last_error=True)
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        uenv = ctypes.WinDLL("userenv", use_last_error=True)
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        token = wintypes.HANDLE()
+        # TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_IMPERSONATE
+        if not adv.OpenProcessToken(wintypes.HANDLE(k32.GetCurrentProcess()), 0x0008 | 0x0002 | 0x0004, ctypes.byref(token)):
+            raise OSError(ctypes.get_last_error())
+        block = ctypes.c_void_p()
+        try:
+            if not uenv.CreateEnvironmentBlock(ctypes.byref(block), token, False):
+                raise OSError(ctypes.get_last_error())
+            env: dict[str, str] = {}
+            addr = block.value
+            while True:
+                entry = ctypes.wstring_at(addr)
+                if not entry:
+                    break
+                addr += (len(entry) + 1) * ctypes.sizeof(ctypes.c_wchar)
+                name, sep, value = entry.partition("=") if not entry.startswith("=") else ("", "", "")
+                if sep and name:
+                    env[name] = value
+            uenv.DestroyEnvironmentBlock(block)
+        finally:
+            k32.CloseHandle(token)
+        if env.get("SystemRoot") or env.get("SYSTEMROOT"):
+            return env
+    except Exception as e:  # noqa: BLE001 — fall back rather than fail the launch
+        _log(f"could not build the user environment ({e}); using a patched copy of ours")
     env = dict(os.environ)
+    drive = env.get("SystemDrive", "C:")
+    env.setdefault("ProgramData", drive + "\\ProgramData")
+    env.setdefault("ALLUSERSPROFILE", env["ProgramData"])
+    return env
+
+
+def _launch_with_endpoint() -> None:
+    env = _user_environment()
     env[BROWSER_ARGS_ENV] = f"--remote-debugging-port={PORT} --remote-debugging-address={HOST}"
     # Detached + out of the caller's job object: AI clients job-object their MCP
     # servers and would otherwise take WhatsApp down with them on exit.
     flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | 0x01000000  # CREATE_BREAKAWAY_FROM_JOB
-    kw = dict(env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
     exe = _exe_path()
+    # Neutral working directory too — never the AI client's or a project folder.
+    cwd = env.get("USERPROFILE") or os.path.expanduser("~")
+    kw = dict(env=env, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
     try:
         subprocess.Popen([exe], creationflags=flags, **kw)
     except OSError:
