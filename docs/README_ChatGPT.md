@@ -1,16 +1,16 @@
-# Using your Google Workspace accounts from ChatGPT Codex
+# Using your Google Workspace accounts from OpenAI Codex
 
 > Connect Gmail, Drive, and Calendar for every Google account you've added to
-> **MultiMCP** (the "Google Workspace Manager" tray app) straight into **ChatGPT
+> **MultiMCP** (the "Google Workspace Manager" tray app) straight into **OpenAI
 > Codex** — one click, and no signing anything in a second time.
 
 ---
 
-## Read this first: which "ChatGPT" this works with
+## Read this first: which interface this works with
 
 This is the part people get wrong, so it comes before everything else.
 
-This connector works with **ChatGPT Codex** — specifically:
+This connector works with **OpenAI Codex** — specifically:
 
 - ✅ the **Codex CLI**,
 - ✅ the **Codex IDE extension** (VS Code and the like), and
@@ -52,7 +52,7 @@ the same Codex session; you just name which account you mean in your request.
 ## Prerequisites
 
 1. **Windows 10 or 11.**
-2. **ChatGPT Codex installed** — the CLI, the IDE extension, or the ChatGPT desktop
+2. **OpenAI Codex installed** — the CLI, the IDE extension, or the ChatGPT desktop
    app with Codex. Any one of them is enough; they all share the same config file.
 3. **The tray app set up with at least one Google account.** That means you have a
    Google Cloud OAuth client (Client ID + Secret) and you've added and signed in each
@@ -63,7 +63,7 @@ the same Codex session; you just name which account you mean in your request.
 > **Already set this up for Claude Desktop?** Then you're almost done. The accounts,
 > the sign-ins, and the OAuth client are **shared** — Codex reuses exactly the same
 > ones. You do **not** re-add anything. Skip straight to
-> [Step 3 — Write the ChatGPT Codex config](#step-3--write-the-chatgpt-codex-config).
+> [Step 3 — Write the OpenAI Codex config](#step-3--write-the-openai-codex-config).
 
 ---
 
@@ -97,13 +97,13 @@ Full detail, including how to make sign-ins long-lived, is in
 
 ---
 
-## Step 3 — Write the ChatGPT Codex config
+## Step 3 — Write the OpenAI Codex config
 
 This is the one Codex-specific action.
 
-1. On the dashboard, find the **ChatGPT Codex** card (it's just below the Claude
+1. On the dashboard, find the **OpenAI Codex** card (it's just below the Claude
    Desktop config row).
-2. Click **Write ChatGPT Codex config**.
+2. Click **Write OpenAI Codex config**.
 
 That single click **surgically merges** an `[mcp_servers.MultiMCP]` table — and its
 `[mcp_servers.MultiMCP.env]` sub-table — into your Codex configuration file at
@@ -295,7 +295,7 @@ healthy first call can still take up to ~2 minutes.
 
 **The tools don't appear in Codex.** Fully **restart Codex** (it only reads its config
 at startup), then confirm the entry is really there with `codex mcp get MultiMCP` and
-`codex mcp list`. If `codex mcp get` doesn't show the entry, re-run **Write ChatGPT
+`codex mcp list`. If `codex mcp get` doesn't show the entry, re-run **Write OpenAI
 Codex config** in the tray app and restart Codex again.
 
 **A config that won't load / the app said it refused to write.** The app will **not**
@@ -330,7 +330,7 @@ To take the connector out of Codex, either:
 
 Then **restart Codex**.
 
-> **One catch worth knowing.** Once you've clicked **Write ChatGPT Codex config**, the
+> **One catch worth knowing.** Once you've clicked **Write OpenAI Codex config**, the
 > tray app treats that entry as its own and **puts it back if it goes missing** — the
 > same self-repair that restores Claude's entry after a reinstall. So a hand-deletion
 > reappears the next time the tray app launches. To remove it **permanently**, delete

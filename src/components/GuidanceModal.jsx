@@ -6,7 +6,7 @@ const api = window.api;
 // copy box for the client (Claude Desktop) that has no file to write.
 export default function GuidanceModal({ client, status, busy, onApply, onClose }) {
   const title =
-    client === "codex" ? "Teach ChatGPT Codex to use MultiMCP" : "Teach Claude to use MultiMCP";
+    client === "codex" ? "Teach OpenAI Codex to use MultiMCP" : "Teach Claude to use MultiMCP";
 
   return (
     <div className="modal-overlay" onClick={onClose}>

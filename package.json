@@ -1,7 +1,7 @@
 {
   "name": "google-workspace-manager",
   "version": "0.10.2",
-  "description": "Local control panel to connect multiple Google Workspace accounts to Claude Desktop via workspace-mcp.",
+  "description": "Local control panel to connect multiple Google Workspace accounts to Claude Desktop and OpenAI Codex via workspace-mcp.",
   "author": "",
   "license": "MIT",
   "main": "electron/main.js",

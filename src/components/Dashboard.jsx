@@ -421,7 +421,7 @@ function CodexStrip({ codex, guidance, busy, err, onWrite, onGuide }) {
     return (
       <div className="claude-strip claude-strip--absent">
         <span className="muted small">
-          <strong>ChatGPT Codex</strong> isn't installed — nothing to do here. If you install it
+          <strong>OpenAI Codex</strong> isn't installed — nothing to do here. If you install it
           later, come back and you can add the same accounts to it in one click.
         </span>
       </div>
@@ -433,12 +433,12 @@ function CodexStrip({ codex, guidance, busy, err, onWrite, onGuide }) {
   // doing its job. Only a genuinely stale entry is worth colouring.
   const state = codex.inSync ? "ok" : codex.present ? "stale" : "absent";
   const label = codex.error
-    ? `ChatGPT Codex config: ${codex.error}`
+    ? `OpenAI Codex config: ${codex.error}`
     : state === "ok"
-      ? "ChatGPT Codex config in sync"
+      ? "OpenAI Codex config in sync"
       : state === "stale"
-        ? "ChatGPT Codex config out of date"
-        : "ChatGPT Codex detected — add your accounts to it too";
+        ? "OpenAI Codex config out of date"
+        : "OpenAI Codex detected — add your accounts to it too";
 
   return (
     <>
@@ -452,9 +452,9 @@ function CodexStrip({ codex, guidance, busy, err, onWrite, onGuide }) {
               e.preventDefault();
               api.help?.openDoc("chatgpt");
             }}
-            title="Open the step-by-step guide for using MultiMCP in ChatGPT Codex"
+            title="Open the step-by-step guide for using MultiMCP in OpenAI Codex"
           >
-            How to use in ChatGPT&nbsp;Codex →
+            How to use in OpenAI&nbsp;Codex →
           </a>
         </span>
         <div className="strip-actions">
@@ -463,7 +463,7 @@ function CodexStrip({ codex, guidance, busy, err, onWrite, onGuide }) {
             onClick={onWrite}
             disabled={busy || state === "ok" || !!codex.error}
           >
-            {busy ? "Writing…" : state === "ok" ? "✓ Done" : "Write ChatGPT Codex config"}
+            {busy ? "Writing…" : state === "ok" ? "✓ Done" : "Write OpenAI Codex config"}
           </button>
           <GuideButton guidance={guidance} onGuide={onGuide} />
         </div>
