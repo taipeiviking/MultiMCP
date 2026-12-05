@@ -30,6 +30,13 @@ client config.
 > read/search/wait for incoming messages. Signal keeps no server-side history, so reading starts
 > from the moment you link. The Signal engine (signal-cli + a Java runtime) is bundled — nothing
 > to install. Design notes: [docs/SIGNAL_PLAN.md](docs/SIGNAL_PLAN.md).
+>
+> **New in v0.11.0 — WhatsApp (beta).** The dashboard now has a **WhatsApp** card. There is
+> nothing to link: it uses the **WhatsApp Desktop** app already signed in on this computer. Click
+> **Connect WhatsApp**, then **Write config** again, and Claude/Codex get a connector,
+> **`MultiMCP-WhatsApp`**, that can list your chats, read a chat and search messages. Sending is
+> a separate, off-by-default **Allow sending** switch. It is unofficial and against WhatsApp's
+> terms — read [the WhatsApp section of the help](HELP.md#whatsapp) before turning it on.
 
 > **New in v0.5.0 — OpenAI Codex support.** Next to the Claude **Write config** button there
 > is now a **Write Codex config** button, which adds the same connector to OpenAI Codex in

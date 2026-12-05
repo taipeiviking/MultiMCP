@@ -4,6 +4,43 @@ All notable changes to **Google Workspace Manager** (MultiMCP), newest first. Ev
 also a [GitHub Release](https://github.com/taipeiviking/MultiMCP/releases) with the Windows
 installer attached. Versioning is `MAJOR.MINOR.PATCH`.
 
+## v0.11.0 — unreleased
+*WhatsApp joins the hub — read and search your chats through the WhatsApp Desktop app you already use.*
+
+### Added
+- **WhatsApp connector (beta).** A new **WhatsApp** section on the dashboard. There is nothing to
+  link: the connector attaches to the **WhatsApp Desktop** app that is already signed in on this
+  computer and reads through that app's own session — no second linked device, no QR code. Click
+  **Connect WhatsApp**, accept the risk notice, then **Write config**: Claude Desktop and OpenAI
+  Codex get a fourth connector, **`MultiMCP-WhatsApp`**, with tools to list chats, read a chat,
+  and search messages. History reaches as far back as WhatsApp Desktop itself can show.
+- **Sending is a separate opt-in.** The card's **Allow sending** checkbox (off by default, with
+  its own warning) adds a `send_message` tool. While it is off the tool does not exist for the AI
+  at all. Sending is text only, to chats that already exist, and the result is confirmed from the
+  chat itself (`sent` / `delivered` / `read` / `queued` / `failed` / `unconfirmed`).
+- **WhatsApp is started for you.** If WhatsApp is closed, the connector starts it when the AI
+  needs it. If WhatsApp was opened outside this app, it is restarted once (a few seconds) so the
+  connector can reach it — automatic by default, or on a **Reconnect** click if you untick
+  *Restart WhatsApp automatically*.
+
+### Notes
+- **How it works:** WhatsApp Desktop for Windows is a WebView2 shell around WhatsApp Web. The
+  app starts it with a debugging endpoint bound to `127.0.0.1:7585` and runs its reads inside
+  the signed-in page. Nothing is installed into WhatsApp, no admin rights or registry changes are
+  needed, and no other app is affected. Unlike Signal and Telegram there is no daemon and no
+  local message store — every read is live.
+- **Risks you accept when you turn it on:** this is not an official WhatsApp feature and
+  automated access is against WhatsApp's terms, so account restrictions are possible (sending
+  raises that risk most); while WhatsApp is running, other programs on this computer could reach
+  the same endpoint; and a WhatsApp update can break the connector until this app is updated —
+  the tools then fail with a clear "WhatsApp internals changed" message rather than wrong data.
+- **Turn off** restarts WhatsApp normally, which closes the endpoint, and resets *Allow sending*.
+- Requires the Microsoft Store edition of WhatsApp Desktop, signed in. Photos, videos, voice
+  notes and documents are listed with their type and caption; their content is not downloaded.
+- New in-repo Python package `multimcp-whatsapp` (MCP server + the bridge that attaches to
+  WhatsApp); the page-side code that touches WhatsApp internals is isolated in one file,
+  `page.js`.
+
 ## v0.10.2 — unreleased
 *No more stray console window — the MCP servers run fully hidden.*
 

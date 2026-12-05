@@ -23,6 +23,7 @@ the config files those clients read.
 - [Account labels ("Personal" / "Work")](#account-labels)
 - [Writing the Claude Desktop config](#writing-the-claude-desktop-config)
 - [Using it from OpenAI Codex](#codex)
+- [WhatsApp connector (beta)](#whatsapp)
 - [The ~7-day re-auth and notifications](#the-7-day-re-auth)
 - [Make sign-ins long-lived (stop the 7-day re-auth)](#long-lived)
 - [The tray icon & background mode](#tray--background)
@@ -526,9 +527,103 @@ two; once it's [published to production](#long-lived), they keep working.)
 
 ---
 
+<a id="whatsapp"></a>
+## WhatsApp connector (beta)
+
+Lets Claude Desktop and OpenAI Codex read and search your WhatsApp chats — and, only if you
+switch it on, send text messages. It is **off until you turn it on**.
+
+### What you need
+- **WhatsApp Desktop** from the Microsoft Store, installed on this computer and **signed in**
+  (linked to your phone the normal way). Nothing else: no QR code in this app, no API keys.
+
+### Read this before turning it on
+- **It is unofficial.** WhatsApp offers no way for personal accounts to do this, and automated
+  access is against WhatsApp's terms. Account restrictions are possible. Reading goes through
+  the WhatsApp app's own session, which keeps the footprint small; **sending is what raises the
+  risk most**.
+- **Local exposure.** While the connector is on and WhatsApp is running, WhatsApp listens on
+  `127.0.0.1:7585` (this computer only). Any program running on this computer could use that to
+  reach your WhatsApp session, the same way this connector does.
+- **It can break.** The connector depends on how WhatsApp Desktop works inside, and WhatsApp
+  updates itself through the Store. After such an update the tools may stop with a
+  *"WhatsApp internals changed"* error until this app is updated.
+
+### Turning it on
+1. On the dashboard, find **WhatsApp** and click **Connect WhatsApp**. Confirm the notice.
+2. WhatsApp restarts once (a few seconds). The card turns green and shows your number and how
+   many chats it can see.
+3. Click **Write config** (and **Write OpenAI Codex config** if you use Codex), then **fully
+   quit and reopen** the AI app. A connector named **`MultiMCP-WhatsApp`** appears.
+
+### What the AI can do
+| Tool | What it does |
+|---|---|
+| `whoami` | The account in use and whether WhatsApp is connected |
+| `list_chats` | Your chats, most recent first, with unread counts |
+| `get_messages` | The latest messages of one chat (up to 1000) |
+| `search_messages` | Search message text across all chats or within one |
+| `send_message` | Send a text message — **only if Allow sending is on** |
+
+- A chat can be named by its id, its exact name, a phone number, or a name fragment. If a
+  fragment matches more than one chat, the AI gets the list of candidates instead of a guess.
+- Photos, videos, voice notes and documents show up with their type and caption; their content
+  is not downloaded.
+- Reading does not mark anything as read.
+- History reaches as far back as WhatsApp Desktop itself can show.
+
+### Sending
+Tick **Allow sending** on the card and confirm the warning, then **Write config** again and
+restart the AI app. Until you do all three, the `send_message` tool does not exist for the AI.
+- Text only, and only to chats that already exist.
+- The AI is told to send only what you asked, to the chat you named, and to confirm with you
+  first. It can still make mistakes — check before you approve.
+- Each send reports `sent`, `delivered`, `read`, `queued`, `failed` or `unconfirmed`. On
+  `queued` or `unconfirmed` the AI is told **not** to retry; look in WhatsApp yourself.
+- Turning the connector off also turns sending off.
+
+### Why WhatsApp sometimes restarts
+The connector can only reach a WhatsApp that **this app started**. So:
+- **WhatsApp is closed** → it is started when the AI needs it.
+- **You opened WhatsApp yourself** (or Windows did at sign-in) → it is restarted once, which
+  takes a few seconds and discards an unsent draft. This happens automatically when the AI
+  needs it, and at tray-app startup.
+- Prefer to decide yourself? Untick **Restart WhatsApp automatically…** on the card. The AI is
+  then told to ask you to click **Reconnect**.
+
+### Card states
+| Card shows | Meaning |
+|---|---|
+| ⚪ Not connected | The connector is off |
+| ⚪ "WhatsApp is closed…" with a **Start WhatsApp** button | On; WhatsApp will be started on demand |
+| 🟠 "WhatsApp was opened outside this app…" with a **Reconnect** button | On, but WhatsApp needs one restart |
+| 🟠 WhatsApp Desktop is not signed in | Open WhatsApp and link it with your phone |
+| 🟢 your number · connected | Ready |
+
+### Turning it off
+Click **Turn off**. WhatsApp restarts normally, which closes the `127.0.0.1:7585` endpoint, and
+*Allow sending* is reset. Click **Write config** again to remove the `MultiMCP-WhatsApp`
+connector from the AI apps (the app also removes it by itself the next time it starts).
+
+### If something goes wrong
+- **"WhatsApp internals changed …"** — WhatsApp was updated and this app needs an update too.
+  Nothing is wrong with your account.
+- **"Port 7585 is in use by another program"** — close that program, or restart the computer.
+- **"WhatsApp Desktop is not signed in or still syncing"** — open WhatsApp, finish linking or
+  wait for it to load your chats, then try again.
+- **The AI app doesn't list `MultiMCP-WhatsApp`** — click **Write config** and fully quit and
+  reopen the AI app.
+- **The first request is slow** — starting or restarting WhatsApp takes 10–20 seconds.
+
+---
+
 <a id="security--storage"></a>
 ## Security & where things are stored
 
+- **WhatsApp** → this app stores **no** WhatsApp messages and no WhatsApp credentials. Reads
+  are live from WhatsApp Desktop. It keeps only an on/off setting, your number (to label the
+  card) and a lock file under `%USERPROFILE%\.multimcp\whatsapp\`. See
+  [WhatsApp connector](#whatsapp) for the local endpoint it opens while on.
 - **OAuth client secret** → Windows Credential Manager (service
   `google-workspace-manager`, key `oauth_client_secret`). Never written to disk in
   plaintext by this app (exception: injected into the Claude config — see above).
@@ -740,6 +835,8 @@ Uninstall from Windows **Settings → Apps**. To fully remove all data, also del
   Windows Credential Manager
 - the `MultiMCP` block from `%APPDATA%\Claude\claude_desktop_config.json` (if the app
   was last written by a version before v0.4.0, that block is called `google_workspace`)
+- `%USERPROFILE%\.multimcp\whatsapp\` and the `MultiMCP-WhatsApp` entry in either config, if you
+  used the WhatsApp connector (turn it off first, so WhatsApp is restarted without its endpoint)
 - the Codex entry, if you added one — the `[mcp_servers.MultiMCP]` table and its
   `[mcp_servers.MultiMCP.env]` sub-table in `~/.codex/config.toml`, along with the
   `# >>> MultiMCP …` marker comment above them (leave the rest of the file as it is)
