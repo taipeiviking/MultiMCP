@@ -103,6 +103,54 @@
   nsExec::Exec 'taskkill /F /IM "Google Workspace Manager.exe" /T'
   Sleep 300
   !insertmacro GWM_StopDaemon
+  !insertmacro GWM_SaveAutostart
+!macroend
+
+; ---- Keep "start at login" across an upgrade -------------------------------------
+; An upgrade first runs the PREVIOUS version's uninstaller, and every uninstaller
+; up to v0.11.0 deleted the autostart logon task and Run value unconditionally
+; (observed live: the task was gone after upgrading, and only came back when the
+; app was next started by hand — so a PC that was not restarted into the app would
+; not start it at the next login). customUnInit below now skips that on an upgrade,
+; but that only helps when upgrading FROM a fixed version. So the installer also
+; saves both entries before the old uninstaller runs (customInit) and puts them
+; back once the new files are in place (customInstall). The install dir is the
+; same, so the saved command still points at the right exe. State is kept in
+; $PLUGINSDIR files rather than a Var, which would be "unused" in the uninstaller
+; build and fail it (warnings are errors).
+!define GWM_TASK "GoogleWorkspaceManagerAutostart"
+!define GWM_RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define GWM_RUN_VALUE "com.local.googleworkspacemanager"
+
+!macro GWM_SaveAutostart
+  InitPluginsDir
+  Push $0
+  ; Exit code 0 = the task exists and its definition was written to the file.
+  nsExec::Exec 'cmd /c schtasks /Query /TN "${GWM_TASK}" /XML > "$PLUGINSDIR\gwm-task.xml"'
+  Pop $0
+  ${If} $0 == 0
+    WriteINIStr "$PLUGINSDIR\gwm-autostart.ini" "autostart" "task" "1"
+  ${EndIf}
+  ReadRegStr $0 HKCU "${GWM_RUN_KEY}" "${GWM_RUN_VALUE}"
+  ${If} $0 != ""
+    WriteINIStr "$PLUGINSDIR\gwm-autostart.ini" "autostart" "run" "1"
+  ${EndIf}
+  Pop $0
+!macroend
+
+!macro customInstall
+  Push $0
+  ReadINIStr $0 "$PLUGINSDIR\gwm-autostart.ini" "autostart" "task"
+  ${If} $0 == "1"
+    nsExec::Exec 'schtasks /Create /TN "${GWM_TASK}" /XML "$PLUGINSDIR\gwm-task.xml" /F'
+    Pop $0
+  ${EndIf}
+  ReadINIStr $0 "$PLUGINSDIR\gwm-autostart.ini" "autostart" "run"
+  ${If} $0 == "1"
+    ; Same command the app writes (main.js autostartCommand).
+    WriteRegStr HKCU "${GWM_RUN_KEY}" "${GWM_RUN_VALUE}" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --hidden'
+  ${EndIf}
+  Pop $0
 !macroend
 
 ; ---- UNINSTALL: close the app + remove the autostart logon task -----------------
@@ -114,7 +162,11 @@
   ; Remove the "At log on" scheduled task the app creates for autostart, so we
   ; don't leave an orphan task pointing at a deleted exe. (The HKCU Run value lives
   ; under the user's registry and is harmless if left, but we remove it too.)
-  DetailPrint "Removing autostart entries..."
-  nsExec::ExecToLog 'schtasks /Delete /TN "GoogleWorkspaceManagerAutostart" /F'
-  nsExec::ExecToLog 'reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "com.local.googleworkspacemanager" /f'
+  ; Not during an upgrade (the installer runs this uninstaller with --updated):
+  ; the user is keeping the app, so "start at login" must survive.
+  ${IfNot} ${isUpdated}
+    DetailPrint "Removing autostart entries..."
+    nsExec::ExecToLog 'schtasks /Delete /TN "GoogleWorkspaceManagerAutostart" /F'
+    nsExec::ExecToLog 'reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "com.local.googleworkspacemanager" /f'
+  ${EndIf}
 !macroend

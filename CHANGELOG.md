@@ -4,6 +4,18 @@ All notable changes to **Google Workspace Manager** (MultiMCP), newest first. Ev
 also a [GitHub Release](https://github.com/taipeiviking/MultiMCP/releases) with the Windows
 installer attached. Versioning is `MAJOR.MINOR.PATCH`.
 
+## v0.11.1 — unreleased
+*Upgrading no longer switches off "start at login".*
+
+### Fixed
+- **Autostart survives an upgrade.** Installing a new version over an old one removed the
+  "start at login" scheduled task (and the Run-key fallback): an upgrade runs the previous
+  version's uninstaller, which deleted both as if the app were being removed. The app put them
+  back the next time it was opened, so a PC where it was not opened again after upgrading would
+  not start it at the next login. The uninstaller now leaves them alone during an upgrade, and
+  the installer also saves and restores them itself, so upgrading **from** v0.11.0 or older is
+  covered too. A real uninstall still removes them.
+
 ## v0.11.0 — unreleased
 *WhatsApp joins the hub — read and search your chats through the WhatsApp Desktop app you already use.*
 
