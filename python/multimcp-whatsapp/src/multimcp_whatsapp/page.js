@@ -52,6 +52,33 @@
     return C;
   }
 
+  // Which features no longer find the WhatsApp internals they depend on. A
+  // WhatsApp update can rename any of these without notice; without this the
+  // first sign is one tool failing in the middle of a conversation (or, if the
+  // chat list itself moved, a misleading "not signed in"). Reported through
+  // status so the tray card and whoami can say "the connector needs an update"
+  // up front. Only checks that the entry points exist — it calls none of them.
+  function selfCheck() {
+    if (typeof window.require !== "function") return [];
+    const has = (mod, path) => {
+      try {
+        let o = window.require(mod);
+        for (const k of path) o = o == null ? undefined : o[k];
+        return typeof o === "function" || (path.length === 0 && !!o);
+      } catch (e) {
+        return false;
+      }
+    };
+    const checks = [
+      ["list chats", has("WAWebCollections", ["Chat", "getModelsArray"])],
+      ["read messages", has("WAWebChatLoadMessages", ["loadEarlierMsgs"])],
+      ["search messages", has("WAWebCollections", ["Msg", "search"])],
+      ["send messages", has("WAWebSendTextMsgChatAction", ["sendTextMsgToChat"])],
+      ["connection state", has("WAWebSocketModel", [])],
+    ];
+    return checks.filter(([, ok]) => !ok).map(([name]) => name);
+  }
+
   const isGroup = (c) => c.id.server === "g.us";
 
   function contactName(contact) {
@@ -214,6 +241,7 @@
       } catch (e) {
         /* not loaded yet */
       }
+      out.broken = selfCheck();
       return out;
     },
 

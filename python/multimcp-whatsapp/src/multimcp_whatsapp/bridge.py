@@ -432,6 +432,15 @@ def status() -> dict:
                 if page.get(k_src) is not None:
                     out[k_dst] = page[k_src]
             out["socket"] = (page.get("socket") or {}).get("state")
+            broken = page.get("broken") or []
+            if broken:
+                # A WhatsApp update moved internals page.js relies on. Say so
+                # plainly (the card and whoami both show `error`).
+                out["broken"] = broken
+                out["error"] = (
+                    "WhatsApp Desktop was updated and this connector no longer matches it "
+                    f"(cannot: {', '.join(broken)}). Update Google Workspace Manager."
+                )
         except (OSError, WhatsAppError) as e:
             out["error"] = str(e)
     else:

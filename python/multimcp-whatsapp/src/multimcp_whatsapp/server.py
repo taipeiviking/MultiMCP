@@ -14,6 +14,7 @@ send_message tool is not even registered, so a client cannot call it.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -27,7 +28,36 @@ mcp = MCPServer("MultiMCP WhatsApp")
 ALLOW_SEND = os.environ.get("WHATSAPP_ALLOW_SEND", "0") == "1"
 
 
+def _live_state() -> dict:
+    """The tray app's CURRENT switches, read on every call.
+
+    The config entry (and so this process and its environment) only changes
+    when the AI client restarts, which can be hours after the user clicked
+    "Turn off" or unticked "Allow sending". Observed live before this existed:
+    the user turned the connector off, WhatsApp was restarted without the
+    endpoint — and the next tool call from a still-open Claude Desktop simply
+    restarted WhatsApp again and read on. The tray app therefore writes its
+    switches to state.json, and this server obeys the file, not just its
+    start-up environment. A missing or unreadable file means an older tray app
+    that never wrote one: fall back to the environment, as before.
+    """
+    try:
+        data = json.loads((bridge.DATA_DIR / "state.json").read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _require_on() -> None:
+    if _live_state().get("enabled") is False:
+        raise ToolError(
+            "The WhatsApp connector is turned off in Google Workspace Manager. "
+            "The user can turn it back on there (WhatsApp > Connect WhatsApp)."
+        )
+
+
 def _call(method: str, params: dict | None = None):
+    _require_on()
     try:
         return bridge.call(method, params)
     except bridge.WhatsAppError as e:
@@ -41,6 +71,7 @@ def _call(method: str, params: dict | None = None):
 def whoami() -> dict:
     """The WhatsApp account this connector reads, and whether WhatsApp Desktop is
     connected. Use this first if another tool reports a connection problem."""
+    _require_on()
     try:
         bridge.connect()
     except bridge.WhatsAppError as e:
@@ -101,6 +132,12 @@ def send_message(chat: str, message: str) -> dict:
 
     The result's `status` is one of sent, delivered, read, queued, failed or
     unconfirmed. Never retry on queued or unconfirmed — tell the user instead."""
+    if _live_state().get("allow_send") is False:
+        _require_on()
+        raise ToolError(
+            "Sending is switched off in Google Workspace Manager (WhatsApp > Allow sending). "
+            "Nothing was sent."
+        )
     return _call("sendMessage", {"chat": chat, "message": message})
 
 

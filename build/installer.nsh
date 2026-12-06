@@ -168,5 +168,12 @@
     DetailPrint "Removing autostart entries..."
     nsExec::ExecToLog 'schtasks /Delete /TN "GoogleWorkspaceManagerAutostart" /F'
     nsExec::ExecToLog 'reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "com.local.googleworkspacemanager" /f'
+    ; If the WhatsApp connector had WhatsApp Desktop open, its localhost
+    ; debugging endpoint (127.0.0.1:7585) would outlive the app until WhatsApp
+    ; is next restarted (observed live after an uninstall). Close WhatsApp so the
+    ; endpoint goes with us — but only when the port really serves WhatsApp Web
+    ; (asked over HTTP: Get-NetTCPConnection does not list this listener).
+    DetailPrint "Closing the WhatsApp connector endpoint (if open)..."
+    nsExec::Exec `powershell -NoProfile -NonInteractive -Command "try { $$l = Invoke-RestMethod 'http://127.0.0.1:7585/json/list' -TimeoutSec 3; if ($$l | Where-Object { $$_.url -like '*web.whatsapp.com*' }) { Stop-Process -Name 'WhatsApp.Root' -Force -ErrorAction SilentlyContinue } } catch { }"`
   ${EndIf}
 !macroend

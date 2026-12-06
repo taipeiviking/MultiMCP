@@ -74,6 +74,26 @@ function settings() {
   };
 }
 
+// The switches as the MCP servers must see them RIGHT NOW. A server already
+// running inside an AI client keeps the environment it was started with until
+// that client restarts, so "Turn off" and unticking "Allow sending" would not
+// reach it — observed live: after Turn off, the next tool call from an open
+// Claude Desktop restarted WhatsApp with the endpoint and read on. server.py
+// reads this file on every call and refuses when it says no.
+function writeLiveState() {
+  const { enabled, allowSend } = settings();
+  try {
+    const dir = dataDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, "state.json");
+    const tmp = file + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify({ enabled, allow_send: allowSend, updated: new Date().toISOString() }));
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    log.warn("whatsapp", "could not write live state", { message: String(e.message || e) });
+  }
+}
+
 function bridgeEnv() {
   return {
     WHATSAPP_CDP_PORT: String(WHATSAPP_CDP_PORT),
@@ -155,6 +175,7 @@ async function connect({ force = false } = {}) {
 
 async function enable() {
   credentials.patchSettings({ whatsappEnabled: true });
+  writeLiveState();
   log.info("whatsapp", "connector enabled");
   let error = null;
   try {
@@ -171,6 +192,7 @@ async function enable() {
 async function disable() {
   // Sending is re-armed deliberately each time, never inherited from last time.
   credentials.patchSettings({ whatsappEnabled: false, whatsappAllowSend: false });
+  writeLiveState(); // before the restart, so no running server can bring the endpoint back
   log.info("whatsapp", "connector disabled");
   try {
     const r = await bridge("disconnect", [], CONNECT_TIMEOUT_MS);
@@ -185,11 +207,13 @@ function setAutoRestart(on) {
   return { ok: true };
 }
 
-// Takes effect for an AI client once its config entry is rewritten and the
-// client restarted (WHATSAPP_ALLOW_SEND is in CRITICAL_ENV, so the strip shows
-// "out of date" until then) — the send tool is registered at server start.
+// Switching ON takes effect for an AI client once its config entry is rewritten
+// and the client restarted (WHATSAPP_ALLOW_SEND is in CRITICAL_ENV, so the strip
+// shows "out of date" until then) — the send tool is registered at server
+// start. Switching OFF takes effect at once: running servers read state.json.
 function setAllowSend(on) {
   credentials.patchSettings({ whatsappAllowSend: !!on });
+  writeLiveState();
   log.info("whatsapp", "allow sending", { on: !!on });
   return { ok: true };
 }
@@ -213,12 +237,26 @@ async function buildEntryParts() {
   };
 }
 
+function endpointOpen() {
+  return new Promise((resolve) => {
+    const sock = require("net").connect({ host: "127.0.0.1", port: WHATSAPP_CDP_PORT });
+    const done = (v) => {
+      sock.destroy();
+      resolve(v);
+    };
+    sock.setTimeout(500, () => done(false));
+    sock.once("connect", () => done(true));
+    sock.once("error", () => done(false));
+  });
+}
+
 // Sync the package venv quietly at startup (same reason as telegram.prewarm),
 // then, if the connector is on and WhatsApp is ALREADY running without the
 // endpoint (typical after login: Windows restored it before we started), fix
 // that now rather than in the middle of the user's first AI request. WhatsApp is
 // never started from here when it is not running — that stays on demand.
 async function prewarm() {
+  writeLiveState(); // also covers installs upgraded from a version that never wrote it
   const uv = await uvPath();
   const src = serverSrcPath();
   if (!uv || !src) return;
@@ -229,7 +267,19 @@ async function prewarm() {
       child.on("exit", resolve);
     });
     const { enabled, autoRestart } = settings();
-    if (!enabled || !autoRestart) return;
+    if (!enabled) {
+      // Off must mean the endpoint is closed. It can be left open by a version
+      // before v0.11.2, where a running AI-client server reopened it after
+      // "Turn off" (observed live). Cheap TCP probe first, so a connector that
+      // was never used still costs nothing; disconnect only restarts WhatsApp
+      // when the port really is WhatsApp's.
+      if (await endpointOpen()) {
+        const r = await bridge("disconnect", [], CONNECT_TIMEOUT_MS);
+        if (r.restarted) log.info("whatsapp", "connector is off but the endpoint was open — closed it");
+      }
+      return;
+    }
+    if (!autoRestart) return;
     const st = await bridge("status");
     if (st.installed && st.running && !st.attached) {
       log.info("whatsapp", "running without endpoint at startup — reconnecting");

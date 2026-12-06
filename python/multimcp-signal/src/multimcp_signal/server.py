@@ -30,6 +30,7 @@ Environment contract (written by the MultiMCP tray app into the client config):
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import socket
@@ -40,6 +41,7 @@ import time
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 HOST = "127.0.0.1"
 CONNECT_TIMEOUT_S = 2.0
@@ -364,7 +366,27 @@ def _read_capture() -> list[dict]:
 mcp = MCPServer("MultiMCP Signal")
 
 
-@mcp.tool()
+def _tool(fn):
+    """@mcp.tool() that keeps the reason for a failure visible to the AI.
+
+    Newer MCP SDKs (seen with 2.3) replace any exception that is not a ToolError
+    with a bare "Error executing tool <name>" — the model then cannot tell the
+    user WHY (daemon not running, not linked, bad recipient…). Older ones (2.0)
+    passed the text through. Converting here makes it the same on both.
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ToolError:
+            raise
+        except Exception as e:  # noqa: BLE001 — every failure must reach the model as text
+            raise ToolError(str(e) or type(e).__name__) from None
+
+    return mcp.tool()(wrapper)
+
+@_tool
 def list_contacts() -> list[dict]:
     """List Signal contacts known to the linked account (number, name, profile name)."""
     result = RPC.call("listContacts", {"account": ACCOUNT})
@@ -380,7 +402,7 @@ def list_contacts() -> list[dict]:
     return out
 
 
-@mcp.tool()
+@_tool
 def list_groups() -> list[dict]:
     """List Signal groups the linked account is a member of (id, name, member count)."""
     result = RPC.call("listGroups", {"account": ACCOUNT})
@@ -394,7 +416,7 @@ def list_groups() -> list[dict]:
     ]
 
 
-@mcp.tool()
+@_tool
 def send_message(message: str, recipient: str | None = None, group_id: str | None = None) -> dict:
     """Send a Signal message.
 
@@ -414,7 +436,7 @@ def send_message(message: str, recipient: str | None = None, group_id: str | Non
     return {"sent": True, "timestamp": result.get("timestamp")}
 
 
-@mcp.tool()
+@_tool
 def get_recent_messages(limit: int = 50, contact: str | None = None, group_id: str | None = None) -> list[dict]:
     """Read the most recent captured Signal messages, newest last.
 
@@ -435,7 +457,7 @@ def get_recent_messages(limit: int = 50, contact: str | None = None, group_id: s
     return msgs[-max(1, min(limit, 500)):]
 
 
-@mcp.tool()
+@_tool
 def search_messages(query: str, limit: int = 20) -> list[dict]:
     """Case-insensitive text search over captured Signal messages (sender names,
     numbers, and message text), newest last. Note: Signal keeps no server-side
@@ -453,7 +475,7 @@ def search_messages(query: str, limit: int = 20) -> list[dict]:
     return hits[-max(1, min(limit, 200)):]
 
 
-@mcp.tool()
+@_tool
 def wait_for_message(timeout_seconds: int = 60) -> list[dict]:
     """Wait for the next incoming Signal message (up to `timeout_seconds`, max
     240) and return any that arrive. Returns [] on timeout. Useful after sending

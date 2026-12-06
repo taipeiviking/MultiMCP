@@ -11,6 +11,7 @@ store: reads and searches are live and reach the user's full history.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import socket
@@ -21,6 +22,7 @@ import time
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("TELEGRAM_DAEMON_PORT", "7584"))
@@ -160,20 +162,40 @@ RPC = Rpc()
 mcp = MCPServer("MultiMCP Telegram")
 
 
-@mcp.tool()
+def _tool(fn):
+    """@mcp.tool() that keeps the reason for a failure visible to the AI.
+
+    Newer MCP SDKs (seen with 2.3) replace any exception that is not a ToolError
+    with a bare "Error executing tool <name>" — the model then cannot tell the
+    user WHY (daemon not running, not linked, bad recipient…). Older ones (2.0)
+    passed the text through. Converting here makes it the same on both.
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ToolError:
+            raise
+        except Exception as e:  # noqa: BLE001 — every failure must reach the model as text
+            raise ToolError(str(e) or type(e).__name__) from None
+
+    return mcp.tool()(wrapper)
+
+@_tool
 def whoami() -> dict:
     """The Telegram account this connector is signed in as."""
     return RPC.call("status", {})
 
 
-@mcp.tool()
+@_tool
 def list_chats(limit: int = 50) -> list[dict]:
     """List the user's Telegram chats (dialogs), most recently active first —
     direct chats, groups, and channels, with unread counts."""
     return RPC.call("list_dialogs", {"limit": limit})
 
 
-@mcp.tool()
+@_tool
 def get_messages(chat: str, limit: int = 50) -> list[dict]:
     """Read the most recent messages of one chat, oldest first.
 
@@ -183,14 +205,14 @@ def get_messages(chat: str, limit: int = 50) -> list[dict]:
     return RPC.call("get_messages", {"chat": chat, "limit": limit})
 
 
-@mcp.tool()
+@_tool
 def search_messages(query: str, chat: str | None = None, limit: int = 25) -> list[dict]:
     """Search messages by text — across all chats, or within one chat if given.
     Searches the user's full server-side history."""
     return RPC.call("search_messages", {"query": query, "chat": chat, "limit": limit})
 
 
-@mcp.tool()
+@_tool
 def send_message(chat: str, message: str) -> dict:
     """Send a Telegram message to a chat (id, @username, or name fragment).
 

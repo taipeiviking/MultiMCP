@@ -922,10 +922,32 @@ function registerIpc() {
   // WhatsApp Desktop. Enable/disable is the whole setup; see services/whatsapp.js.
   handle("whatsapp:status", () => whatsapp.getStatus());
   handle("whatsapp:enable", () => whatsapp.enable());
-  handle("whatsapp:disable", () => whatsapp.disable());
+  // Taking access AWAY must not wait for a "Write config" click: turning the
+  // connector off, or sending off, rewrites the client configs at once (the
+  // heal removes/updates only entries this app already wrote). Granting access
+  // (enable, sending on) still goes through the user's explicit Write config.
+  const syncClientConfigs = async () => {
+    for (const [name, cfg] of [["claude", claudeConfig], ["codex", codexConfig]]) {
+      try {
+        const r = await cfg.healServerEntryIfStale();
+        if (r && r.healed) log.info("whatsapp", `${name} config updated after switch-off`, r);
+      } catch (e) {
+        log.warn("whatsapp", `${name} config update failed`, { message: String(e) });
+      }
+    }
+  };
+  handle("whatsapp:disable", async () => {
+    const r = await whatsapp.disable();
+    await syncClientConfigs();
+    return r;
+  });
   handle("whatsapp:connect", () => whatsapp.connect({ force: true }));
   handle("whatsapp:setAutoRestart", ({ on }) => whatsapp.setAutoRestart(on));
-  handle("whatsapp:setAllowSend", ({ on }) => whatsapp.setAllowSend(on));
+  handle("whatsapp:setAllowSend", async ({ on }) => {
+    const r = whatsapp.setAllowSend(on);
+    if (!on) await syncClientConfigs();
+    return r;
+  });
 
   // diagnostics
   handle("server:test", () => serverManager.testServer());

@@ -581,6 +581,7 @@ restart the AI app. Until you do all three, the `send_message` tool does not exi
 - Each send reports `sent`, `delivered`, `read`, `queued`, `failed` or `unconfirmed`. On
   `queued` or `unconfirmed` the AI is told **not** to retry; look in WhatsApp yourself.
 - Turning the connector off also turns sending off.
+- Unticking **Allow sending** stops sending at once, even in an AI app that is already open.
 
 ### Why WhatsApp sometimes restarts
 The connector can only reach a WhatsApp that **this app started**. So:
@@ -602,10 +603,14 @@ The connector can only reach a WhatsApp that **this app started**. So:
 
 ### Turning it off
 Click **Turn off**. WhatsApp restarts normally, which closes the `127.0.0.1:7585` endpoint, and
-*Allow sending* is reset. Click **Write config** again to remove the `MultiMCP-WhatsApp`
-connector from the AI apps (the app also removes it by itself the next time it starts).
+*Allow sending* is reset. This takes effect at once, even for an AI app that is already open:
+its next WhatsApp request is refused with "The WhatsApp connector is turned off", and WhatsApp
+is not restarted. The `MultiMCP-WhatsApp` connector is also removed from the Claude and Codex
+configs right away; it disappears from an AI app's list the next time that app is restarted.
 
 ### If something goes wrong
+- **"WhatsApp Desktop was updated and this connector no longer matches it"** (on the card or
+  from the AI) — same cause as the next item; it names what stopped working.
 - **"WhatsApp internals changed …"** — WhatsApp was updated and this app needs an update too.
   Nothing is wrong with your account.
 - **"Port 7585 is in use by another program"** — close that program, or restart the computer.
@@ -833,10 +838,13 @@ Uninstall from Windows **Settings → Apps**. To fully remove all data, also del
 - `%USERPROFILE%\.google_workspace_mcp\`
 - the `oauth_client_secret` entry under `google-workspace-manager` in
   Windows Credential Manager
-- the `MultiMCP` block from `%APPDATA%\Claude\claude_desktop_config.json` (if the app
-  was last written by a version before v0.4.0, that block is called `google_workspace`)
+- the `MultiMCP` block from Claude's `claude_desktop_config.json` — in
+  `%LOCALAPPDATA%\Claude-Data\<id>\` on newer Claude Desktop builds, otherwise in
+  `%APPDATA%\Claude\` (if the app was last written by a version before v0.4.0, that block is
+  called `google_workspace`). Until you do, Claude lists the connectors as failed.
 - `%USERPROFILE%\.multimcp\whatsapp\` and the `MultiMCP-WhatsApp` entry in either config, if you
-  used the WhatsApp connector (turn it off first, so WhatsApp is restarted without its endpoint)
+  used the WhatsApp connector. The uninstaller closes WhatsApp Desktop if the connector had it
+  open, so nothing can reach it afterwards; just start WhatsApp again as usual.
 - the Codex entry, if you added one — the `[mcp_servers.MultiMCP]` table and its
   `[mcp_servers.MultiMCP.env]` sub-table in `~/.codex/config.toml`, along with the
   `# >>> MultiMCP …` marker comment above them (leave the rest of the file as it is)

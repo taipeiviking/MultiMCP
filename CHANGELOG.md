@@ -4,7 +4,34 @@ All notable changes to **Google Workspace Manager** (MultiMCP), newest first. Ev
 also a [GitHub Release](https://github.com/taipeiviking/MultiMCP/releases) with the Windows
 installer attached. Versioning is `MAJOR.MINOR.PATCH`.
 
-## v0.11.1 — unreleased
+## v0.11.2 — 2026-12-06
+*"Turn off" now really turns WhatsApp off, at once.*
+
+### Fixed
+- **Turning the WhatsApp connector off takes effect immediately.** Before, an AI app that was
+  already open kept its running connector, and that connector's next request simply restarted
+  WhatsApp and read on — so "Turn off" only held until the AI app was restarted *and* **Write
+  config** was clicked. Now the app's switches are checked on every request: once the connector
+  is off, an open AI app is refused with a clear message. The connector is also removed from the
+  Claude and Codex configs right away, without a **Write config** click.
+- **Unticking "Allow sending" takes effect immediately** in the same way: an AI app that still
+  has the send tool is refused, and nothing is sent. (Ticking it still needs **Write config** and
+  an AI-app restart — granting access stays a deliberate step.)
+- **A leftover WhatsApp connection is closed.** If the connector is off but WhatsApp Desktop
+  is still running with the connector's endpoint (possible after the bug above), the app closes
+  it at startup. Uninstalling the app now closes it too; before, it stayed open until WhatsApp
+  was next restarted.
+- **Signal and Telegram tools always say why they failed.** With newer versions of the MCP
+  library a failed tool reached the AI as a bare "Error executing tool" with the reason
+  stripped. The bundled version was not affected, but the servers no longer depend on that.
+
+### Added
+- **WhatsApp update check.** The connector relies on WhatsApp Desktop internals that a WhatsApp
+  update can change. The WhatsApp card and the `whoami` tool now say so up front — "WhatsApp
+  Desktop was updated and this connector no longer matches it (cannot: …)" — instead of one tool
+  failing in the middle of a conversation.
+
+## v0.11.1 — 2026-12-06
 *Upgrading no longer switches off "start at login".*
 
 ### Fixed
@@ -16,7 +43,7 @@ installer attached. Versioning is `MAJOR.MINOR.PATCH`.
   the installer also saves and restores them itself, so upgrading **from** v0.11.0 or older is
   covered too. A real uninstall still removes them.
 
-## v0.11.0 — unreleased
+## v0.11.0 — 2026-12-06
 *WhatsApp joins the hub — read and search your chats through the WhatsApp Desktop app you already use.*
 
 ### Added
@@ -66,7 +93,7 @@ installer attached. Versioning is `MAJOR.MINOR.PATCH`.
   WhatsApp); the page-side code that touches WhatsApp internals is isolated in one file,
   `page.js`.
 
-## v0.10.2 — unreleased
+## v0.10.2 — 2026-07-29
 *No more stray console window — the MCP servers run fully hidden.*
 
 ### Fixed
@@ -77,7 +104,7 @@ installer attached. Versioning is `MAJOR.MINOR.PATCH`.
   synced quietly at app startup so the direct form is ready on first use. Existing installs
   self-heal their config to the new form on launch.
 
-## v0.10.1 — unreleased
+## v0.10.1 — 2026-07-29
 *Telegram setup with zero copy-paste — the app gets your API credentials for you.*
 
 ### Added
