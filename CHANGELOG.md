@@ -23,6 +23,19 @@ installer attached. Versioning is `MAJOR.MINOR.PATCH`.
   connector can reach it — automatic by default, or on a **Reconnect** click if you untick
   *Restart WhatsApp automatically*.
 
+### Fixed
+- **Config changes now reach newer Claude Desktop builds.** Recent Claude Desktop (seen with the
+  Microsoft Store build) moved its settings from `%APPDATA%\Claude` to
+  `%LOCALAPPDATA%\Claude-Data\<id>\`. The app kept writing the old file, which is left behind
+  and looks healthy, so it showed "in sync" while Claude never saw the change. The app now
+  writes Claude's new location when it exists and falls back to the old one otherwise.
+- **Upgrading while an AI app is open no longer fails.** The installer's step that stops the
+  app's background processes never matched anything (it ran a 32-bit PowerShell, which cannot
+  read the paths of 64-bit processes), so an upgrade with Claude Desktop open ended in "Failed
+  to uninstall old application files". It now stops everything running from the install folder.
+  Connectors that an open Claude Desktop or Codex had started stop too — restart that app after
+  upgrading.
+
 ### Notes
 - **How it works:** WhatsApp Desktop for Windows is a WebView2 shell around WhatsApp Web. The
   app starts it with a debugging endpoint bound to `127.0.0.1:7585` and runs its reads inside

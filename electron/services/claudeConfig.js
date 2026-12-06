@@ -67,11 +67,46 @@ function entryMatches(existing, desired, critical = CRITICAL_ENV) {
   return critical.every((k) => existing.env[k] === desired.env[k]);
 }
 
+// Newer Claude Desktop builds (seen with the Microsoft Store build, late 2026)
+// moved ALL of Claude's per-user data — claude_desktop_config.json included —
+// from %APPDATA%\Claude to %LOCALAPPDATA%\Claude-Data\<install id>\ (its own
+// README.txt there says so, and that %APPDATA%\Claude is now only "older
+// files"). The old file is left behind, still writable and still looking
+// healthy, so writing only there fails SILENTLY: this app reports "in sync"
+// while Claude never sees the change. Observed live in v0.11.0 — a new
+// connector was written, Claude restarted, and Claude requested only the
+// servers that had been copied over before the move.
+//
+// So: if a moved config exists, that is the one Claude reads. With more than one
+// install id, take the most recently modified — Claude rewrites its config on
+// every start, so the live install is the newest.
+function movedConfigPath() {
+  const root = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Claude-Data");
+  if (!root) return null;
+  let best = null;
+  try {
+    for (const d of fs.readdirSync(root, { withFileTypes: true })) {
+      if (!d.isDirectory()) continue;
+      const f = path.join(root, d.name, "claude_desktop_config.json");
+      try {
+        const m = fs.statSync(f).mtimeMs;
+        if (!best || m > best.m) best = { f, m };
+      } catch {
+        /* this install id has no config */
+      }
+    }
+  } catch {
+    /* no Claude-Data folder: an older Claude build, or Claude not installed */
+  }
+  return best ? best.f : null;
+}
+
 function configPath() {
-  // Windows: %APPDATA%\Claude\claude_desktop_config.json
+  // Windows: %LOCALAPPDATA%\Claude-Data\<id>\claude_desktop_config.json when
+  // Claude has moved its data there, else %APPDATA%\Claude\claude_desktop_config.json
   // (macOS path included for dev convenience.)
   if (process.platform === "win32") {
-    return path.join(process.env.APPDATA, "Claude", "claude_desktop_config.json");
+    return movedConfigPath() || path.join(process.env.APPDATA, "Claude", "claude_desktop_config.json");
   }
   return path.join(
     process.env.HOME,
