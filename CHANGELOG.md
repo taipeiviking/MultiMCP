@@ -4,6 +4,20 @@ All notable changes to **Google Workspace Manager** (MultiMCP), newest first. Ev
 also a [GitHub Release](https://github.com/taipeiviking/MultiMCP/releases) with the Windows
 installer attached. Versioning is `MAJOR.MINOR.PATCH`.
 
+## v0.11.4 — 2026-12-06
+*Documentation release — no change to how the app or the connectors work.*
+
+### Changed
+- **The help now covers Signal and Telegram.** Both connectors had no section in the guide;
+  they now have their own, next to WhatsApp: how to turn each on and off, what the AI can do,
+  where the data is stored and what to remove when uninstalling.
+- **README, spec and client guides brought up to date** with all four connectors.
+- **Examples use placeholder addresses** (`alex@example.com`) throughout, and the screenshots
+  in the add-account walkthrough no longer show real account details.
+- **MIT license file added.** The project was already declared MIT; the `LICENSE` file is now
+  in the repository.
+- The packaging helper `scripts/dist-build.ps1` no longer assumes one computer's folder layout.
+
 ## v0.11.3 — 2026-12-06
 *Fixes from a full test of every tool in all four connectors.*
 

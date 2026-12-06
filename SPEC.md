@@ -6,7 +6,7 @@
 > notifications and autostart; packages to a Windows NSIS installer. §8 documents the
 > UI as built. See HELP.md for the end-user guide.
 >
-> **Current: v0.11.3.** The app is now a hub for **four** connectors: Google Workspace
+> **Current: v0.11.4.** The app is now a hub for **four** connectors: Google Workspace
 > (`MultiMCP`, §6a–h) plus three messaging connectors — **Signal** (`MultiMCP-Signal`,
 > v0.9.0), **Telegram** (`MultiMCP-Telegram`, v0.10.0) and **WhatsApp**
 > (`MultiMCP-WhatsApp`, v0.11.0). The messaging connectors are specified in **§6i**; their
