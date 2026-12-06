@@ -142,7 +142,7 @@ installer attached. Versioning is `MAJOR.MINOR.PATCH`.
   exchange and never stored — only the resulting api_id (settings) and api_hash (Windows
   Credential Manager) are kept, exactly as with manual entry.
 
-## v0.10.0 — unreleased
+## v0.10.0 — 2026-07-29
 *Telegram joins the hub — your full server-side history, readable and searchable from the AI.*
 
 ### Added

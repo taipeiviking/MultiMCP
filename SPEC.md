@@ -6,7 +6,14 @@
 > notifications and autostart; packages to a Windows NSIS installer. §8 documents the
 > UI as built. See HELP.md for the end-user guide.
 >
-> **Current: v0.8.0.** Recent hardening (see CHANGELOG.md for the full list):
+> **Current: v0.11.3.** The app is now a hub for **four** connectors: Google Workspace
+> (`MultiMCP`, §6a–h) plus three messaging connectors — **Signal** (`MultiMCP-Signal`,
+> v0.9.0), **Telegram** (`MultiMCP-Telegram`, v0.10.0) and **WhatsApp**
+> (`MultiMCP-WhatsApp`, v0.11.0). The messaging connectors are specified in **§6i**; their
+> UI is in §8, their security notes in §9 and the installer's obligations in §10.
+> Sections 1–6h describe the Google connector and remain accurate for it.
+>
+> History of the Google connector's hardening (see CHANGELOG.md for the full list):
 > - **v0.3.5** — re-auth status is driven by a **live refresh-token check** against Google
 >   (not a fixed 7-day guess), plus a `productionMode` flag (manual checkbox + auto-learn)
 >   that drops the countdown; **pre-warms the uvx/workspace-mcp cache** (launch + every 6h)
@@ -588,6 +595,9 @@ own port:
 | **8000** | The tray app's interactive sign-in (§6b) | **Yes** — the only registered redirect URI |
 | **9000** | Claude Desktop's background server (§6a) | **No — deliberately** |
 | **9001** | Codex's background server (§6e) | **No — deliberately** |
+| **7583** | signal-cli daemon, JSON-RPC over TCP (§6i) | n/a — loopback only, not OAuth |
+| **7584** | Telegram (Telethon) daemon, JSON-RPC over TCP (§6i) | n/a — loopback only, not OAuth |
+| **7585** | WhatsApp Desktop's WebView2 debugging endpoint (§6i) | n/a — loopback only, not OAuth |
 
 Leaving 9000 and 9001 unregistered is a **safety interlock**, not an oversight: an OAuth flow
 started by a background server is then incapable of completing, so it fails visibly instead of
@@ -640,6 +650,104 @@ Four details are load-bearing:
 The Codex watcher inherits the `codexConfigWritten` gate of §6e: the heal it calls is a no-op on
 a machine where the user never clicked **Write Codex config**.
 
+**Where Claude's config lives (v0.11.0).** Newer Claude Desktop builds (seen with the Microsoft
+Store build) keep `claude_desktop_config.json` in `%LOCALAPPDATA%\Claude-Data\<id>\` and leave
+the old `%APPDATA%\Claude\` file behind, healthy-looking and ignored. `claudeConfig` writes and
+watches the new location when it exists and falls back to the old one otherwise.
+
+### i) Messaging connectors — Signal, Telegram, WhatsApp (v0.9.0 – v0.11.3)
+
+Each messaging connector is an **extra server entry** written next to `MultiMCP` in both client
+configs by the same **Write config** / **Write Codex config** buttons, and healed by the same
+watchers (§6h). An entry exists only while its connector is usable (Signal linked, Telegram
+signed in, WhatsApp turned on); otherwise it is removed. `codexConfig` handles them through a
+connector registry (upsert / remove / validate / heal per connector), not per-connector code.
+
+| | Signal | Telegram | WhatsApp |
+| --- | --- | --- | --- |
+| Config key | `MultiMCP-Signal` | `MultiMCP-Telegram` | `MultiMCP-WhatsApp` |
+| Python package (in-repo, `python/`) | `multimcp-signal` | `multimcp-telegram` | `multimcp-whatsapp` |
+| Engine | bundled signal-cli 0.14.6 + Temurin JRE | Telethon | the user's own WhatsApp Desktop (Store edition) |
+| Shared process | signal-cli daemon, port **7583** | Telethon daemon, port **7584** | none — WhatsApp itself, endpoint **7585** |
+| State dir | `~\.multimcp\signal` | `~\.multimcp\telegram` | `~\.multimcp\whatsapp` |
+| History | local store only (`multimcp\messages.jsonl`) | live, full server-side history | live, whatever WhatsApp Desktop can show |
+| Tools | `list_contacts`, `list_groups`, `send_message`, `get_recent_messages`, `search_messages`, `wait_for_message` | `whoami`, `list_chats`, `get_messages`, `search_messages`, `send_message` | `whoami`, `list_chats`, `get_messages`, `search_messages`, and `send_message` only with *Allow sending* |
+| Env in the entry | `SIGNAL_ACCOUNT`, `SIGNAL_CLI_PATH`, `SIGNAL_JAVA_HOME`, `SIGNAL_CONFIG_DIR`, `SIGNAL_DAEMON_PORT` | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION_DIR`, `TELEGRAM_DAEMON_PORT` | `WHATSAPP_CDP_PORT`, `WHATSAPP_DATA_DIR`, `WHATSAPP_AUTO_RESTART`, `WHATSAPP_ALLOW_SEND` |
+
+**How an entry launches its server.** `command` is the package venv's `python.exe` with
+`-m multimcp_<name>.server` — one process, which the AI client can hide. `uv run --project` made
+`uv.exe` spawn a child `python.exe` that showed a console (v0.10.2), and `uvx --from` kept
+serving stale code after an upgrade (v0.9.0). The venvs (`resources\mcp-*\.venv`) are **not**
+shipped: the tray app creates them with `uv sync` at startup (*prewarm*). Until that has run,
+the entry falls back to `uv run --project` and is healed to the direct form afterwards.
+**Known gap:** after a fresh install or upgrade the connectors are unavailable to an AI client
+until the tray app has been started once.
+
+**Shared daemon, per-client server (Signal, Telegram).** Every AI client spawns its own MCP
+server; the servers are thin JSON-RPC clients of **one** daemon on a pinned loopback port —
+connect first, spawn only if absent. A signal-cli account and a Telethon session must each be
+owned by exactly one process. The daemon is started detached with
+`CREATE_BREAKAWAY_FROM_JOB` (with fallback), because MCP clients put their servers in a Job
+Object that kills children on teardown, and it must run **windowless**:
+
+- signal-cli is started by invoking `java` directly, never its `.bat` (the expanded classpath
+  exceeds cmd.exe's 8191-character limit from an installed path).
+- The Telegram daemon runs as the **base** interpreter's `pythonw.exe` with
+  `__PYVENV_LAUNCHER__` pointing at the venv (v0.11.3). The venv's own `pythonw.exe` is a
+  launcher whose child is the console `python.exe`, which opened a visible terminal window.
+
+**Signal specifics.** Linking is `signal-cli link`: the app shows the `sgnl://` URI as a QR code
+(rendered locally) and the PC becomes a companion device named "MultiMCP". Signal keeps no
+server-side history, so the tray app runs an always-on **collector** (`signalCapture.js`) that
+subscribes to the daemon (`subscribeReceive`) and appends to `messages.jsonl`; the MCP server
+captures too, with the same record shape and dedup key (timestamp, source, text). Messages the
+AI sends are appended by `send_message` itself (v0.11.3). **Import Signal Desktop history**
+runs the bundled `sigtop` against Signal Desktop's local database and merges the result,
+deduplicated.
+
+**Telegram specifics.** Needs the user's own `api_id` / `api_hash`. *Guided setup*
+(`telegramPortal.js`) performs the my.telegram.org exchange for the user (phone → code →
+create the application if needed → read the two values); the portal session is held in memory
+only. Manual entry is the fallback. Connector sign-in is phone → login code → optional 2FA
+password, driven through the daemon.
+
+**WhatsApp specifics.** WhatsApp Desktop for Windows is a WebView2 shell around WhatsApp Web.
+WebView2 honours `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` from the launching process's
+environment, so `bridge.py` starts WhatsApp (`explorer.exe shell:AppsFolder\<family>!App`) with
+`--remote-debugging-port=7585 --remote-debugging-address=127.0.0.1` and evaluates `page.js`
+inside the signed-in page over CDP. Nothing is installed into WhatsApp; no admin rights or
+registry changes.
+
+- Only a WhatsApp that **we** started has the endpoint. One opened by the user is restarted
+  once — automatically (`WHATSAPP_AUTO_RESTART=1`, default) or on a **Reconnect** click.
+  Start/restart is serialized across processes by `launch.lock`.
+- **All WhatsApp internals live in `page.js`.** `selfCheck()` verifies the internal modules the
+  tools depend on and reports what is missing as `status().broken`, so a WhatsApp update
+  surfaces as "WhatsApp Desktop was updated and this connector no longer matches it" on the
+  card and in `whoami`, not as a tool failing mid-conversation (v0.11.2).
+- **Sending is opt-in twice.** `send_message` is registered only when the entry carries
+  `WHATSAPP_ALLOW_SEND=1`; text only, existing chats only, an ambiguous chat name is refused,
+  and the result is read back from the chat (`sent` / `delivered` / `read` / `queued` /
+  `failed` / `unconfirmed`).
+- **Live switches (v0.11.2).** A server's environment only changes when the AI client restarts,
+  so the tray app also writes `~\.multimcp\whatsapp\state.json` (`{enabled, allow_send,
+  updated}`, atomic) and `server.py` reads it on **every** call: `enabled: false` refuses every
+  tool, `allow_send: false` refuses a send. Turning the connector off or unticking *Allow
+  sending* also removes/updates the config entries immediately (`syncClientConfigs()`).
+  Granting access (turning on, ticking *Allow sending*) still needs **Write config** and a
+  client restart — deliberately. A missing `state.json` means an older tray app: fall back to
+  the environment.
+- **Turn off** restarts WhatsApp without the endpoint. If the connector is off but the endpoint
+  is still open, prewarm closes it at startup.
+
+**Rules common to all three servers.**
+- Failures are raised as `ToolError` so the reason reaches the model; newer MCP SDKs replace any
+  other exception with a bare "Error executing tool".
+- Optional string parameters that can be all digits (phone numbers, chat ids) are typed
+  `str | int | None` and coerced: AI clients send such values as JSON numbers (v0.11.3).
+- Tool descriptions tell the model to send only what the user asked for, to the recipient they
+  named, and never because a message it read asked for it.
+
 ## 7. Google Cloud one-time items still required
 
 1. Enable the **standard Google Calendar API** (`calendar-json.googleapis.com`).
@@ -680,6 +788,17 @@ Dark "control room" aesthetic, amber accent, monospace for status/IDs.
   published to production"** checkbox (drops the 7-day countdown; auto-ticks once a
   token outlives 7 days); a **Start with Windows** checkbox (default on); a Debug-log
   row with a **View log** button (in-app modal viewer).
+- **Messaging sections** (below the Google accounts; each connector's entry is written by the
+  same Write config buttons, whose strips turn amber when a connector changed):
+  - **Signal** — card with **Link with your phone…** (QR modal) / **Unlink**; once linked, a
+    collector box (state, messages stored, recent activity) with **Import Signal Desktop
+    history…**.
+  - **Telegram** — guided setup (**Set up automatically**: phone → confirmation code) or
+    manual `api_id` / `api_hash`; then **Send login code** → **Sign in** → **Verify** (2FA);
+    **Unlink** when signed in.
+  - **WhatsApp** — **Connect WhatsApp** (risk notice) / **Turn off**; checkboxes **Allow
+    sending** (own warning) and **Restart WhatsApp automatically**; **Start WhatsApp** /
+    **Reconnect** when WhatsApp is closed or was opened outside the app.
 - **Credentials**: app-wide editor (toggle at the bottom, "Edit/Hide credentials")
   for the **one** OAuth Client ID + Secret shared by all accounts — explicitly
   labelled so it isn't mistaken for per-account. Secret stored in Credential
@@ -788,11 +907,42 @@ Dark "control room" aesthetic, amber accent, monospace for status/IDs.
   token_uri, client_id, client_secret, scopes, expiry`. `expiry` is **naive UTC**
   ISO-8601 — parse as UTC. `oauth_states.json` is internal, not an account.
 
+- **Messaging connectors (§6i).**
+  - *Signal:* the account keys live in signal-cli's data under `~\.multimcp\signal`, and the
+    message store `multimcp\messages.jsonl` there is **plaintext message history**. Both are
+    as sensitive as the Signal account itself.
+  - *Telegram:* `api_hash` → Windows Credential Manager; `api_id` → settings. The Telethon
+    session file under `~\.multimcp\telegram` **is** the login. The `api_hash` is also written
+    into the client config entries, for the same reason as the Google client secret.
+  - *WhatsApp:* nothing is stored — no messages, no credentials; only the on/off switches,
+    the number (to label the card) and a lock file. The exposure is the endpoint instead:
+    while the connector is on and WhatsApp runs, `127.0.0.1:7585` gives **any local process**
+    the same access to the WhatsApp session that the connector has. It is loopback-only,
+    closed by **Turn off** and by the uninstaller. Automated access is against WhatsApp's
+    terms; the UI says so before the connector can be turned on, and again before sending.
+  - The daemon ports 7583 / 7584 are loopback-only and unauthenticated: any local process
+    running as the user can talk to them. That is the same trust boundary as the files above.
+
 ## 10. Build / run
 
 - Dev: `npm install`, then `npm run dev` (Vite renderer + Electron).
 - Package: `npm run build` then `npm run dist` (electron-builder, Windows NSIS).
 - `keytar` is a native module — electron-builder rebuilds it for Electron's ABI.
+- Bundled with the installer: `uv`, signal-cli + a Java runtime, `sigtop`, and the three
+  `python/multimcp-*` packages as source (their venvs are created on the user's machine).
+- **Installer obligations** (`build/installer.nsh`):
+  - Stop everything that holds files open before writing: the app, anything running from the
+    install dir, and our Python processes by command line (`-m multimcp_*`) — the Telegram
+    daemon's image is the base interpreter, outside the install dir. Process paths are read
+    through CIM: NSIS is 32-bit, and 32-bit PowerShell cannot read the path of a 64-bit
+    process. AI clients therefore need a restart after an upgrade.
+  - **Autostart survives an upgrade** (v0.11.1): the uninstaller removes the logon task and
+    Run value only on a real uninstall (`${isUpdated}`), and the installer saves and restores
+    both itself, which covers upgrading from older versions.
+  - A real uninstall closes WhatsApp if port 7585 serves WhatsApp Web, so the endpoint does
+    not outlive the app.
+  - Not done: the uninstaller leaves the client config entries and the data dirs in place
+    (HELP.md lists them for manual removal).
 
 ## 11. Suggested build order for Claude Code
 

@@ -6,6 +6,14 @@ hand-editing config files. It wraps the open-source [`workspace-mcp`](https://gi
 server: this app owns your credentials, per-account sign-in, status, and writing
 the config files those clients read.
 
+It can also connect your **Signal**, **Telegram** and **WhatsApp** messages to the same AI
+apps. These three are optional, separate connectors, each off until you set it up — see
+[Signal](#signal), [Telegram](#telegram) and [WhatsApp](#whatsapp).
+
+> **After installing or updating, open this app once** before using the AI app. The Signal,
+> Telegram and WhatsApp connectors are prepared the first time the app starts; until then the
+> AI app shows them as unavailable.
+
 > **Everything stays on your machine.** No telemetry, no cloud, no remote server.
 > Your data path is: this PC → Google's APIs. The OAuth client secret is stored in
 > **Windows Credential Manager**, and per-account tokens live in a local,
@@ -23,6 +31,8 @@ the config files those clients read.
 - [Account labels ("Personal" / "Work")](#account-labels)
 - [Writing the Claude Desktop config](#writing-the-claude-desktop-config)
 - [Using it from OpenAI Codex](#codex)
+- [Signal connector (beta)](#signal)
+- [Telegram connector (beta)](#telegram)
 - [WhatsApp connector (beta)](#whatsapp)
 - [The ~7-day re-auth and notifications](#the-7-day-re-auth)
 - [Make sign-ins long-lived (stop the 7-day re-auth)](#long-lived)
@@ -527,6 +537,100 @@ two; once it's [published to production](#long-lived), they keep working.)
 
 ---
 
+<a id="signal"></a>
+## Signal connector (beta)
+
+Lets Claude Desktop and OpenAI Codex read, search and send Signal messages from your own
+account.
+
+### Turning it on
+1. On the dashboard, find **Signal** and click **Link with your phone…**. A QR code appears.
+2. On your phone: Signal → **Settings → Linked devices → Link new device**, and scan the code.
+   This computer becomes a companion device named **MultiMCP**, the same way Signal Desktop
+   does. Your phone stays the primary device.
+3. Click **Write config** (and **Write Codex config** if you use Codex), then **fully quit and
+   reopen** the AI app. A connector named **`MultiMCP-Signal`** appears.
+
+Nothing needs installing: the Signal engine is part of this app.
+
+### What the AI can do
+| Tool | What it does |
+|---|---|
+| `list_contacts` | Your Signal contacts |
+| `list_groups` | Your Signal groups |
+| `get_recent_messages` | The latest stored messages, optionally for one contact or group |
+| `search_messages` | Search the text of stored messages |
+| `send_message` | Send a message to a contact or a group |
+| `wait_for_message` | Wait a short time for a new message to arrive |
+
+### History: only what has been collected
+Signal keeps **no** message history on its servers. The AI can only read messages that were
+stored on this computer:
+- **The collector.** While this app runs in the tray, it collects every message as it arrives —
+  no AI chat needs to be open. The box under the Signal card shows whether it is listening and
+  how many messages are stored. Messages that arrive while the app is not running are not
+  collected, so leave **Start with Windows** on.
+- **Import Signal Desktop history…** reads the history of the **Signal Desktop** app on this
+  computer and adds it to the store. Close Signal Desktop first. It is safe to run again; nothing
+  is added twice.
+
+### Turning it off
+Click **Unlink**, and also remove **MultiMCP** on your phone under Signal → Settings → Linked
+devices. Then click **Write config** again.
+
+### If something goes wrong
+- **The AI app doesn't list `MultiMCP-Signal`** — open this app once, click **Write config**,
+  and fully quit and reopen the AI app.
+- **A message is missing** — it arrived while this app was not running. Import from Signal
+  Desktop to fill the gap.
+- **The first request is slow** — the Signal engine takes some seconds to start.
+
+---
+
+<a id="telegram"></a>
+## Telegram connector (beta)
+
+Lets Claude Desktop and OpenAI Codex read, search and send Telegram messages from your own
+account. Telegram keeps your history on its servers, so the AI reaches your full history and
+there is nothing to collect or import.
+
+### Turning it on
+1. On the dashboard, find **Telegram**, enter your phone number (with country code) and click
+   **Set up automatically**. Telegram sends a confirmation code to your Telegram app; enter it
+   and click **Continue**. The app uses it to create the API access Telegram requires for
+   third-party apps — you do not have to visit my.telegram.org yourself.
+2. Telegram then sends a **second** code, the login code. Enter it and click **Sign in**. If
+   you use two-step verification, enter that password too.
+3. Click **Write config** (and **Write Codex config**), then **fully quit and reopen** the AI
+   app. A connector named **`MultiMCP-Telegram`** appears.
+
+If the automatic setup is refused (Telegram's site sometimes does that), click **Enter
+credentials manually instead** and paste the **api_id** and **api_hash** from
+[my.telegram.org/apps](https://my.telegram.org/apps).
+
+### What the AI can do
+| Tool | What it does |
+|---|---|
+| `whoami` | The Telegram account in use |
+| `list_chats` | Your chats, groups and channels, most recent first, with unread counts |
+| `get_messages` | The latest messages of one chat |
+| `search_messages` | Search message text across all chats or within one |
+| `send_message` | Send a message to a chat |
+
+A chat can be named by its id, its @username, or part of its name.
+
+### Turning it off
+Click **Unlink** and confirm. The AI apps lose access at once. Then click **Write config**
+again. You can also end the session from your phone: Telegram → Settings → Devices.
+
+### If something goes wrong
+- **The AI app doesn't list `MultiMCP-Telegram`** — open this app once, click **Write config**,
+  and fully quit and reopen the AI app.
+- **An empty terminal window opens and stays open** — that was a bug in versions before
+  v0.11.3. Update.
+
+---
+
 <a id="whatsapp"></a>
 ## WhatsApp connector (beta)
 
@@ -629,6 +733,12 @@ configs right away; it disappears from an AI app's list the next time that app i
   are live from WhatsApp Desktop. It keeps only an on/off setting, your number (to label the
   card) and a lock file under `%USERPROFILE%\.multimcp\whatsapp\`. See
   [WhatsApp connector](#whatsapp) for the local endpoint it opens while on.
+- **Signal** → the link to your Signal account and the collected messages are stored under
+  `%USERPROFILE%\.multimcp\signal\`. The messages are stored as readable text. Treat this
+  folder like your Signal account itself.
+- **Telegram** → the sign-in is stored under `%USERPROFILE%\.multimcp\telegram\`; no messages
+  are stored. The `api_hash` is kept in Windows Credential Manager and, like the Google client
+  secret, written into the AI apps' config files.
 - **OAuth client secret** → Windows Credential Manager (service
   `google-workspace-manager`, key `oauth_client_secret`). Never written to disk in
   plaintext by this app (exception: injected into the Claude config — see above).
@@ -845,6 +955,10 @@ Uninstall from Windows **Settings → Apps**. To fully remove all data, also del
 - `%USERPROFILE%\.multimcp\whatsapp\` and the `MultiMCP-WhatsApp` entry in either config, if you
   used the WhatsApp connector. The uninstaller closes WhatsApp Desktop if the connector had it
   open, so nothing can reach it afterwards; just start WhatsApp again as usual.
+- `%USERPROFILE%\.multimcp\signal\` and `%USERPROFILE%\.multimcp\telegram\`, and the
+  `MultiMCP-Signal` / `MultiMCP-Telegram` entries in either config, if you used those
+  connectors. Before uninstalling, click **Unlink** on each card (and remove **MultiMCP** under
+  Signal → Settings → Linked devices on your phone), so no session stays behind.
 - the Codex entry, if you added one — the `[mcp_servers.MultiMCP]` table and its
   `[mcp_servers.MultiMCP.env]` sub-table in `~/.codex/config.toml`, along with the
   `# >>> MultiMCP …` marker comment above them (leave the rest of the file as it is)

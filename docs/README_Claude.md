@@ -10,13 +10,15 @@ This guide is for **Claude Desktop** specifically. If you use OpenAI's Codex ins
 
 Once this is set up, Claude Desktop gains a connector called **MultiMCP** that lets Claude reach your Google Workspace accounts on your behalf. In a normal chat you can ask Claude to:
 
-- **Gmail** — search your inbox, read messages and threads, list your labels, and pull details out of mail.
-- **Drive** — search for files, open a document's contents, and find things you've stored.
-- **Calendar** — list your calendars and see what's coming up.
+- **Gmail** — search your inbox, read messages and threads, manage labels, draft and send mail.
+- **Drive** — search for files, read a document's contents, create and update files.
+- **Calendar** — list your calendars, see what's coming up, create and change events.
 
 You can connect **several Google accounts at once** (across different domains) and tell Claude which one to use for each request. Everything runs locally on your PC — there is no cloud service in the middle. The data path is simply: your PC → Google's APIs.
 
-> **Read-and-search, with your accounts primed by you.** MultiMCP exposes the Gmail, Drive, and Calendar tools from the open-source [`workspace-mcp`](https://github.com/taylorwilsdon/google_workspace_mcp) server. You do every sign-in yourself, in the tray app; Claude only ever uses the accounts you have already signed in.
+> **Your accounts, primed by you.** MultiMCP exposes the Gmail, Drive, and Calendar tools from the open-source [`workspace-mcp`](https://github.com/taylorwilsdon/google_workspace_mcp) server. That includes tools that change things (send mail, create events, edit files); Claude Desktop asks for your approval before it uses a tool. You do every sign-in yourself, in the tray app; Claude only ever uses the accounts you have already signed in.
+
+> **Also available: Signal, Telegram and WhatsApp.** The same app can add three optional messaging connectors (`MultiMCP-Signal`, `MultiMCP-Telegram`, `MultiMCP-WhatsApp`). They are set up from their own sections of the dashboard and written by the same **Write config** button. See [HELP.md](../HELP.md#signal). On newer Claude Desktop builds the config file lives in `%LOCALAPPDATA%\Claude-Data\<id>\` instead of `%APPDATA%\Claude\`; the app finds the right one itself.
 
 ---
 

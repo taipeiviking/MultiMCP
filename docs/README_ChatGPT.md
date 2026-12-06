@@ -47,6 +47,10 @@ reuses those sign-ins — there is nothing to authorize again. If you use more t
 Google account (say a work domain and a personal Gmail), all of them are available in
 the same Codex session; you just name which account you mean in your request.
 
+The same **Write Codex config** button also adds the optional **Signal**, **Telegram** and
+**WhatsApp** connectors (`MultiMCP-Signal`, `MultiMCP-Telegram`, `MultiMCP-WhatsApp`) once you
+have set them up in the tray app. See [HELP.md](../HELP.md#signal).
+
 ---
 
 ## Prerequisites

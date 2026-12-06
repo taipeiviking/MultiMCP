@@ -2,10 +2,22 @@
 
 A local Windows desktop control panel that connects **multiple Google Workspace
 accounts** to your AI client (Gmail, Drive, Calendar) without hand-editing config
-files. **Works with Claude Desktop and OpenAI Codex** — one set of sign-ins serves
-both. It wraps the proven [`workspace-mcp`](https://github.com/taylorwilsdon/google_workspace_mcp)
+files — and, optionally, your **Signal**, **Telegram** and **WhatsApp** messages.
+**Works with Claude Desktop and OpenAI Codex** — one set of sign-ins serves
+both. For Google it wraps the proven [`workspace-mcp`](https://github.com/taylorwilsdon/google_workspace_mcp)
 server — this app handles credentials, per-account sign-in, status, and writing the
 client config.
+
+| Connector | Appears in the AI app as | What the AI can do | Setup |
+|---|---|---|---|
+| **Google Workspace** | `MultiMCP` | Gmail, Drive and Calendar, across several accounts | Your own Google OAuth client, then sign in each account |
+| **Signal** (beta) | `MultiMCP-Signal` | List contacts and groups, read and search collected messages, send, wait for a reply | Scan a QR code with your phone |
+| **Telegram** (beta) | `MultiMCP-Telegram` | List chats, read and search your full history, send | Phone number + login code |
+| **WhatsApp** (beta) | `MultiMCP-WhatsApp` | List chats, read and search; sending only if you switch it on | Uses the WhatsApp Desktop app you are signed in to |
+
+Everything runs on your computer: no cloud service, no telemetry. The messaging connectors
+are optional and off until you set them up. WhatsApp is unofficial and against WhatsApp's
+terms — read [the WhatsApp section of the help](HELP.md#whatsapp) first.
 
 ## ⬇️ Download & install
 
@@ -23,13 +35,24 @@ client config.
    another computer), add each account and **Sign in**, click **Write config** (and/or
    **Write Codex config**), and restart the AI client.
 
+> **After installing or updating, open the app once** before using the AI app: the Signal,
+> Telegram and WhatsApp connectors are prepared the first time the app starts. Then fully quit
+> and reopen Claude Desktop / Codex.
+
+> **New in v0.10.0 — Telegram (beta).** The dashboard has a **Telegram** card: enter your phone
+> number and the code Telegram sends you (the app sets up the API access for you), sign in, then
+> click **Write config** again. Claude/Codex get **`MultiMCP-Telegram`**, which can list your
+> chats, read and search your full history, and send messages. Details:
+> [HELP.md](HELP.md#telegram).
+>
 > **New in v0.9.0 — Signal messenger (beta).** The dashboard now has a **Signal** card: link your
 > Signal account by scanning a QR code with your phone (Signal → Settings → Linked devices — the
 > same flow as Signal Desktop), then click **Write config** again. Claude/Codex get a second
 > connector, **`MultiMCP-Signal`**, that can list your contacts and groups, send messages, and
 > read/search/wait for incoming messages. Signal keeps no server-side history, so reading starts
-> from the moment you link. The Signal engine (signal-cli + a Java runtime) is bundled — nothing
-> to install. Design notes: [docs/SIGNAL_PLAN.md](docs/SIGNAL_PLAN.md).
+> from the moment you link (you can also import your Signal Desktop history). The Signal engine
+> (signal-cli + a Java runtime) is bundled — nothing to install. Details:
+> [HELP.md](HELP.md#signal). Design notes: [docs/SIGNAL_PLAN.md](docs/SIGNAL_PLAN.md).
 >
 > **New in v0.11.0 — WhatsApp (beta).** The dashboard now has a **WhatsApp** card. There is
 > nothing to link: it uses the **WhatsApp Desktop** app already signed in on this computer. Click
@@ -235,9 +258,14 @@ export may need a re-auth or two.)
   a native notification before an account goes stale. Optional **Start with
   Windows**. In-app **View log** viewer for diagnostics.
 
-> The tray app does **not** need to be running for Claude or Codex to use your accounts —
-> each client launches its own `uvx workspace-mcp` per session from the shared
-> credentials dir. The tray app exists to prime sign-ins and warn before expiry.
+- Optional **Signal**, **Telegram** and **WhatsApp** connectors, each set up from its own
+  section of the dashboard and added to Claude and Codex by the same **Write config** buttons.
+
+> The tray app does **not** need to be running for Claude or Codex to use your Google
+> accounts — each client launches its own `uvx workspace-mcp` per session from the shared
+> credentials dir. The tray app exists to prime sign-ins and warn before expiry. Two
+> exceptions: **Signal** messages are only collected while the tray app runs, and the app
+> must have been started once after an install or update.
 
 ## Prerequisites
 - Windows 10/11
@@ -303,7 +331,17 @@ electron/
     claudeConfig.js         read/merge/write claude_desktop_config.json
     serverManager.js        uvx detection, per-account sign-in (stdio start_google_auth)
     accounts.js             account registry + token/re-auth status
+    codexConfig.js          surgical merge into ~/.codex/config.toml
+    tokenGuard.js           shadow copies + repair of damaged token files
+    signal.js, signalCapture.js, signalImport.js   Signal engine, collector, history import
+    telegram.js, telegramPortal.js                 Telegram daemon + guided API setup
+    whatsapp.js             WhatsApp connector switches + bridge calls
     logger.js               secret-redacted file logger
+python/
+  multimcp-signal/          MCP server over the bundled signal-cli daemon
+  multimcp-telegram/        MCP server + Telethon daemon
+  multimcp-whatsapp/        MCP server + bridge into WhatsApp Desktop (page.js)
+build/installer.nsh         NSIS hooks: stop running processes, keep autostart on upgrade
 src/
   App.jsx, components/*      React UI (dashboard, setup, account cards, log viewer)
   styles.css
