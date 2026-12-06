@@ -9,6 +9,10 @@ contextBridge.exposeInMainWorld("api", {
     get: () => ipcRenderer.invoke("creds:get"),
     save: (clientId, clientSecret) =>
       ipcRenderer.invoke("creds:save", { clientId, clientSecret }),
+    // Guided setup: read the Client ID + Secret from Google's downloaded JSON.
+    pickClientJson: () => ipcRenderer.invoke("creds:pickClientJson"),
+    importClientJson: (clientJson) =>
+      ipcRenderer.invoke("creds:importClientJson", { clientJson }),
   },
   prereqs: {
     check: () => ipcRenderer.invoke("prereq:check"),

@@ -303,3 +303,25 @@ code { font-family: var(--mono); background: var(--panel-2); padding: 1px 6px; b
   animation: spin .8s linear infinite; display: inline-block;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Guided Google setup (CredentialsSetup.jsx) */
+.setup__import--top { margin: 14px 0 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.wizard { list-style: none; margin: 16px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wizard__step { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.wizard__step.is-open { border-color: var(--amber-dim); }
+.wizard__head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; background: none; border: 0; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.wizard__num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; border: 1px solid var(--line); color: var(--muted); }
+.wizard__step.is-open .wizard__num { border-color: var(--amber); color: var(--amber); }
+.wizard__step.is-done .wizard__num { border-color: var(--ok); color: var(--ok); }
+.wizard__step.is-done:not(.is-open) .wizard__title { color: var(--muted); }
+.wizard__body { padding: 0 14px 14px 52px; font-size: 14px; line-height: 1.55; }
+.wizard__body p { margin: 0 0 10px; }
+.setup a:not(.btn) { color: var(--amber); }
+.wizard__open { display: inline-block; margin: 0 0 12px; text-decoration: none; border-color: var(--amber-dim); }
+.wizard__field { margin: 4px 0 8px; }
+.wizard__done { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.copyline { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.copyline code { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--mono); font-size: 13px; user-select: all; overflow-wrap: anywhere; }
+.dropzone { border: 1px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; margin: 0 0 10px; }
+.dropzone.is-over { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 8%, transparent); }
+.dropzone p { margin: 0 0 10px; }

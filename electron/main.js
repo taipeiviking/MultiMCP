@@ -40,6 +40,7 @@ const whatsapp = require("./services/whatsapp");
 const tokenGuard = require("./services/tokenGuard");
 const guidance = require("./services/guidance");
 const backup = require("./services/backup");
+const oauthClientJson = require("./services/oauthClientJson");
 const log = require("./services/logger");
 
 const isDev = !app.isPackaged;
@@ -805,6 +806,37 @@ function registerIpc() {
   handle("creds:save", ({ clientId, clientSecret }) =>
     credentials.saveClientConfig(clientId, clientSecret)
   );
+
+  // Guided setup: take the Client ID + Secret straight from the file Google
+  // downloads ("Download JSON" on the OAuth client), so nothing is copied by
+  // hand. The secret is saved here and never sent back to the renderer.
+  async function importClientJson(text) {
+    const r = oauthClientJson.parseClientJson(text);
+    if (!r.ok) return r;
+    await credentials.saveClientConfig(r.clientId, r.clientSecret);
+    return { ok: true, type: r.type, clientId: r.clientId, warnings: r.warnings };
+  }
+  // Dropped or pasted file contents. The payload key is in the logger's redact
+  // list: it holds the client secret.
+  handle("creds:importClientJson", ({ clientJson } = {}) => importClientJson(clientJson));
+  handle("creds:pickClientJson", async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: "Choose the client_secret JSON file from Google",
+      defaultPath: app.getPath("downloads"),
+      properties: ["openFile"],
+      filters: [{ name: "Google OAuth client", extensions: ["json"] }],
+    });
+    if (canceled || !filePaths || !filePaths[0]) return { ok: false, canceled: true };
+    let text;
+    try {
+      // Refuse before reading: a wrong pick could be any size.
+      if (fs.statSync(filePaths[0]).size > 64 * 1024) text = " ".repeat(64 * 1024 + 1);
+      else text = fs.readFileSync(filePaths[0], "utf8");
+    } catch (e) {
+      return { ok: false, error: `Could not read that file: ${e.code || e.message}` };
+    }
+    return importClientJson(text);
+  });
 
   // prerequisites
   handle("prereq:check", () => serverManager.checkPrerequisites());

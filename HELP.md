@@ -94,8 +94,12 @@ identical sign-ins — there is nothing to authorize a second time. See
 1. **No engine install needed** — the `uv`/`uvx` engine is **bundled with the app**.
    The footer shows **"Engine ready (bundled)"**. (If you already have `uv`, the app
    prefers its bundled copy. On first run, uv auto-provisions Python + `workspace-mcp`.)
-2. **Enter your Google OAuth Client ID + Secret** (Credentials screen). The secret
-   goes into Windows Credential Manager; the Client ID into local settings.
+2. **Follow the five steps on the first screen** to create your Google OAuth client.
+   Each step opens the right Google Cloud page; at the end you give the app the
+   `client_secret_….json` file Google downloads (drop it on the app or pick it), so there
+   is nothing to copy by hand. The secret goes into Windows Credential Manager; the Client
+   ID into local settings. The same steps are written out under
+   [Google Cloud setup](#google-cloud-setup).
 3. **Add each account** and click **Sign in** — complete consent in the browser.
 4. Click **Write config** to wire up Claude Desktop. If you use OpenAI Codex, also click
    **Write Codex config** — see [Using it from OpenAI Codex](#codex).
@@ -118,20 +122,35 @@ identical sign-ins — there is nothing to authorize a second time. See
 <a id="google-cloud-setup"></a>
 ## Google Cloud setup
 
-In the [Google Cloud Console](https://console.cloud.google.com/):
+The app's first screen walks you through this with a button for each page. The same
+steps, in the [Google Cloud Console](https://console.cloud.google.com/):
 
-1. **Enable APIs** (the *standard* ones, not the `*mcp.googleapis.com` previews):
+1. **Create a project** ([New project](https://console.cloud.google.com/projectcreate)).
+   Any name works. Wait for the notification, then click **Select project**.
+2. **Enable APIs** (the *standard* ones, not the `*mcp.googleapis.com` previews).
+   [This link](https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,drive.googleapis.com,calendar-json.googleapis.com)
+   enables all three at once:
    - Gmail API
    - Google Drive API
    - **Google Calendar API** (`calendar-json.googleapis.com`)
-2. **OAuth consent screen:** User type / Audience = **External**.
-   - Add **every** account you'll connect as a **Test user** (Testing mode allows
-     up to 100 test users).
-3. **OAuth client (Web application):** add the redirect URI **exactly**:
+3. **Sign-in screen** ([Google Auth Platform](https://console.cloud.google.com/auth/overview),
+   formerly "OAuth consent screen"): click **Get started**, Audience = **External**.
+   - Under [Audience](https://console.cloud.google.com/auth/audience), add **every**
+     account you'll connect as a **Test user** (Testing mode allows up to 100 test users).
+4. **OAuth client** ([Create OAuth client](https://console.cloud.google.com/auth/clients/create)):
+   type **Web application**, and add the redirect URI **exactly**:
    ```
    http://localhost:8000/oauth2callback
    ```
-   (Keep any existing URIs too.)
+   (Keep any existing URIs too.) Click **Create**, then **Download JSON**. Google shows
+   the secret only at this moment, so download the file before closing that window.
+5. **Give the file to the app:** drop the downloaded `client_secret_….json` onto the
+   first screen, or click **Choose the file…**. If you have no file, click **Type the
+   Client ID and Client Secret instead**.
+
+If the app refuses the file it says why: for example it is a service-account key, or it
+has no secret in it (open the client, add a new secret, download again). If it warns that
+the redirect URI is missing, add the URI above to the client before signing in.
 
 > If a Workspace account isn't on the Test users list, its sign-in will be blocked
 > at Google's consent screen.

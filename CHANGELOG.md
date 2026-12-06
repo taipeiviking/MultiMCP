@@ -4,6 +4,21 @@ All notable changes to **Google Workspace Manager** (MultiMCP), newest first. Ev
 also a [GitHub Release](https://github.com/taipeiviking/MultiMCP/releases) with the Windows
 installer attached. Versioning is `MAJOR.MINOR.PATCH`.
 
+## v0.12.0 — 2026-12-07
+*Setting up Google is now a guided, step-by-step screen.*
+
+### Added
+- **Guided Google setup.** The first screen is now a five-step guide instead of two empty
+  boxes for a Client ID and Secret. Each step has a button that opens the exact Google Cloud
+  page it needs (new project, enable the three APIs in one go, sign-in screen, test users,
+  create the client), the redirect URI has a **Copy** button, and progress is remembered if
+  you close the window.
+- **Import Google's client file.** Instead of copying the Client ID and Secret by hand, drop
+  the `client_secret_….json` file Google downloads onto the app, or pick it. The app checks
+  it first and says what is wrong in plain words: a service-account key, a file with no
+  secret, a client without the `http://localhost:8000/oauth2callback` redirect URI. Typing
+  the two values is still possible, and the same import is in **Edit credentials**.
+
 ## v0.11.4 — 2026-12-06
 *Documentation release — no change to how the app or the connectors work.*
 

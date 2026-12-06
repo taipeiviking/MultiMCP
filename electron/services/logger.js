@@ -20,6 +20,7 @@ const REDACT_KEYS = new Set([
   "GOOGLE_OAUTH_CLIENT_SECRET",
   "client_secret",
   "clientSecret",
+  "clientJson", // contents of Google's client_secret_*.json (holds the secret)
   "token",
   "access_token",
   "refresh_token",

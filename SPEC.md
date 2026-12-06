@@ -6,7 +6,7 @@
 > notifications and autostart; packages to a Windows NSIS installer. §8 documents the
 > UI as built. See HELP.md for the end-user guide.
 >
-> **Current: v0.11.4.** The app is now a hub for **four** connectors: Google Workspace
+> **Current: v0.12.0.** The app is now a hub for **four** connectors: Google Workspace
 > (`MultiMCP`, §6a–h) plus three messaging connectors — **Signal** (`MultiMCP-Signal`,
 > v0.9.0), **Telegram** (`MultiMCP-Telegram`, v0.10.0) and **WhatsApp**
 > (`MultiMCP-WhatsApp`, v0.11.0). The messaging connectors are specified in **§6i**; their
@@ -167,7 +167,10 @@ the faulty writer is upstream.
 
 ## 4. Responsibilities (what the app actually does)
 
-1. **Credentials setup** — user pastes the Google OAuth Client ID + Secret once.
+1. **Credentials setup** — a five-step guide on the first screen leads the user through
+   creating the Google OAuth client and takes the Client ID + Secret from Google's
+   downloaded `client_secret_*.json` (parsed in the main process by
+   `services/oauthClientJson.js`; manual entry remains available).
    Secret is stored in **Windows Credential Manager** (via `keytar`), never in
    plaintext on disk. Client ID (not secret) may live in app settings JSON.
 2. **Account management** — add/remove the 5 accounts; for each, run a browser
@@ -799,6 +802,13 @@ Dark "control room" aesthetic, amber accent, monospace for status/IDs.
   - **WhatsApp** — **Connect WhatsApp** (risk notice) / **Turn off**; checkboxes **Allow
     sending** (own warning) and **Restart WhatsApp automatically**; **Start WhatsApp** /
     **Reconnect** when WhatsApp is closed or was opened outside the app.
+- **First-run setup** (`CredentialsSetup.jsx`): numbered steps, each with a link to the
+  Google Cloud page it needs (an optional Project ID is appended to the links), a copy
+  button for the redirect URI, and a drop zone / file picker for the client JSON. Progress
+  and the Project ID are kept in `localStorage` until setup completes. The file is
+  validated before saving: service-account keys, this app's own backup and files without
+  a secret are refused with a specific message; a web client without the port-8000
+  redirect URI, or a Desktop client, is saved with a warning the user must acknowledge.
 - **Credentials**: app-wide editor (toggle at the bottom, "Edit/Hide credentials")
   for the **one** OAuth Client ID + Secret shared by all accounts — explicitly
   labelled so it isn't mistaken for per-account. Secret stored in Credential
