@@ -93,6 +93,20 @@ function venvPythonw(src) {
   return fs.existsSync(p) ? p : null;
 }
 
+// pythonw.exe of the interpreter the venv was made from (pyvenv.cfg "home"),
+// or null when it cannot be found (then the venv launcher is used as before).
+function basePythonw(src) {
+  if (process.platform !== "win32") return null;
+  try {
+    const cfg = fs.readFileSync(path.join(src, ".venv", "pyvenv.cfg"), "utf8");
+    const m = cfg.match(/^home\s*=\s*(.+)$/m);
+    const p = m && path.join(m[1].trim(), "pythonw.exe");
+    return p && fs.existsSync(p) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
 // Spawn the shared daemon detached and truly windowless. Prefer the venv's
 // pythonw.exe (no console ever); fall back to `uv run` only if the venv is not
 // synced yet (prewarm normally makes it before this runs). The editable install
@@ -105,15 +119,24 @@ async function spawnDaemon() {
   const out = fs.openSync(path.join(dataDir(), "daemon.log"), "a");
   try {
     const pw = venvPythonw(src);
+    // v0.11.3: the venv's pythonw.exe is only a launcher — it starts the real
+    // interpreter as a child, and with uv's venvs that child is the CONSOLE
+    // python.exe, which can open a visible terminal window (observed live when
+    // the MCP server spawned the daemon; see server.py _spawn_daemon). Start
+    // the base interpreter's pythonw.exe directly instead, pointed at the venv
+    // the same way the launcher does (__PYVENV_LAUNCHER__).
+    const basePw = pw ? basePythonw(src) : null;
     const [cmd, args] = pw
-      ? [pw, ["-m", "multimcp_telegram.daemon"]]
+      ? [basePw || pw, ["-m", "multimcp_telegram.daemon"]]
       : uv
         ? [uv, ["run", "--project", src, "multimcp-telegram-daemon"]]
         : [null, null];
     if (!cmd) return false;
+    const env = await daemonEnv();
+    if (basePw) env.__PYVENV_LAUNCHER__ = pw;
     const child = spawn(cmd, args, {
       cwd: src, // so `-m multimcp_telegram.daemon` resolves against the package
-      env: await daemonEnv(),
+      env,
       detached: true,
       stdio: ["ignore", out, out],
       windowsHide: true,

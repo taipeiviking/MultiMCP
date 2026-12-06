@@ -55,11 +55,32 @@ def _spawn_daemon() -> None:
     # Use pythonw.exe (no console) so the background daemon never flashes a
     # terminal window — whether spawned from here (under `uv run` python.exe) or
     # directly by the tray app. The daemon needs no stdio, so windowless is fine.
+    #
+    # v0.11.3: the venv's pythonw.exe is NOT enough. It is a small launcher that
+    # starts the real interpreter as a child — and with uv's venvs that child is
+    # the console python.exe. A console program started by a windowless parent
+    # gets a brand-new, VISIBLE console: observed live as an empty Windows
+    # Terminal window that stayed open for as long as the daemon ran (and closing
+    # it killed the daemon, so the next Telegram call opened it again). So start
+    # the base interpreter's pythonw.exe directly — one truly windowless process
+    # — and point it at this venv the way the launcher itself does
+    # (__PYVENV_LAUNCHER__). Falls back to the venv launcher if there is no base
+    # pythonw.exe; the hidden STARTUPINFO below covers that case.
     exe = sys.executable
+    env = None
+    startupinfo = None
     if os.name == "nt":
-        cand = exe.replace("python.exe", "pythonw.exe")
-        if os.path.exists(cand):
-            exe = cand
+        venv_w = exe.replace("python.exe", "pythonw.exe")
+        base = getattr(sys, "_base_executable", "") or ""
+        base_w = os.path.join(os.path.dirname(base), "pythonw.exe") if base else ""
+        if base_w and os.path.exists(base_w) and os.path.normcase(base) != os.path.normcase(exe):
+            env = dict(os.environ, __PYVENV_LAUNCHER__=venv_w if os.path.exists(venv_w) else exe)
+            exe = base_w
+        elif os.path.exists(venv_w):
+            exe = venv_w
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = 0  # SW_HIDE
     cmd = [exe, "-m", "multimcp_telegram.daemon"]
     if os.name == "nt":
         flags = (
@@ -72,10 +93,14 @@ def _spawn_daemon() -> None:
         flags = 0
     with open(log_path, "ab") as log_file:
         try:
-            subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log_file, stderr=log_file, creationflags=flags, close_fds=True)
+            subprocess.Popen(
+                cmd, stdin=subprocess.DEVNULL, stdout=log_file, stderr=log_file, creationflags=flags, close_fds=True,
+                env=env, startupinfo=startupinfo,
+            )
         except OSError:
             subprocess.Popen(
-                cmd, stdin=subprocess.DEVNULL, stdout=log_file, stderr=log_file, creationflags=flags & ~0x01000000, close_fds=True
+                cmd, stdin=subprocess.DEVNULL, stdout=log_file, stderr=log_file, creationflags=flags & ~0x01000000, close_fds=True,
+                env=env, startupinfo=startupinfo,
             )
     _log(f"spawned telegram daemon on {HOST}:{PORT}")
 
@@ -206,10 +231,13 @@ def get_messages(chat: str, limit: int = 50) -> list[dict]:
 
 
 @_tool
-def search_messages(query: str, chat: str | None = None, limit: int = 25) -> list[dict]:
+def search_messages(query: str, chat: str | int | None = None, limit: int = 25) -> list[dict]:
     """Search messages by text — across all chats, or within one chat if given.
     Searches the user's full server-side history."""
-    return RPC.call("search_messages", {"query": query, "chat": chat, "limit": limit})
+    # `int` is accepted because AI clients send an all-digit value (a numeric
+    # chat id) as a JSON number for an optional parameter, which a plain
+    # `str | None` rejects with a validation error (observed live on WhatsApp).
+    return RPC.call("search_messages", {"query": query, "chat": None if chat is None else str(chat), "limit": limit})
 
 
 @_tool

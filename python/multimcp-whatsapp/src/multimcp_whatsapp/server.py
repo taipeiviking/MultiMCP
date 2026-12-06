@@ -80,16 +80,19 @@ def whoami() -> dict:
 
 
 @mcp.tool()
-def list_chats(limit: int = 50, query: str | None = None, unread_only: bool = False, include_archived: bool = False) -> list[dict]:
+def list_chats(limit: int = 50, query: str | int | None = None, unread_only: bool = False, include_archived: bool = False) -> list[dict]:
     """List the user's WhatsApp chats, most recently active first — direct chats
     and groups, with unread counts and the chat `id` the other tools accept.
 
     `query` filters by chat name (or phone number digits). `unread_only` keeps
     only chats with unread messages. Archived chats are hidden unless
     `include_archived` is true."""
+    # `int` is accepted for query (and for search_messages' chat) because AI
+    # clients send an all-digit value — phone-number digits — as a JSON number
+    # for an optional parameter, which `str | None` rejects (observed live).
     return _call(
         "listChats",
-        {"limit": limit, "query": query, "unread_only": unread_only, "include_archived": include_archived},
+        {"limit": limit, "query": None if query is None else str(query), "unread_only": unread_only, "include_archived": include_archived},
     )
 
 
@@ -110,12 +113,12 @@ def get_messages(chat: str, limit: int = 50) -> dict:
 
 
 @mcp.tool()
-def search_messages(query: str, chat: str | None = None, limit: int = 25) -> list[dict]:
+def search_messages(query: str, chat: str | int | None = None, limit: int = 25) -> list[dict]:
     """Search WhatsApp message text — across all chats, or within one chat if
     `chat` is given (same forms as get_messages). Newest matches first, each
     with its chat name and id. Uses WhatsApp Desktop's own search, so it covers
     the history that WhatsApp Desktop has synced to this computer."""
-    return _call("searchMessages", {"query": query, "chat": chat, "limit": limit})
+    return _call("searchMessages", {"query": query, "chat": None if chat is None else str(chat), "limit": limit})
 
 
 def send_message(chat: str, message: str) -> dict:

@@ -54,7 +54,13 @@
   ; uninstaller itself is excluded. Side effect, by design: MCP servers that an
   ; open Claude Desktop / Codex started from this folder are stopped too; those
   ; apps need a restart after an upgrade.
-  nsExec::Exec `powershell -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -like '$INSTDIR\*' -and $$_.Name -notlike 'Uninstall*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  ;
+  ; v0.11.3: the Telegram daemon now runs as the BASE interpreter's pythonw.exe
+  ; (outside $INSTDIR — see telegram.js spawnDaemon for why), while still
+  ; holding the venv's files under $INSTDIR open. Path matching alone would
+  ; miss it and the upgrade would fail on locked files again, so our Python
+  ; processes are also matched by their `-m multimcp_…` command line.
+  nsExec::Exec `powershell -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process | Where-Object { ($$_.ExecutablePath -like '$INSTDIR\*' -and $$_.Name -notlike 'Uninstall*') -or ($$_.Name -like 'python*' -and $$_.CommandLine -like '*-m multimcp_*') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
   Sleep 1500 ; let Windows release the file handles of what was just stopped
 !macroend
 

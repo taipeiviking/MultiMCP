@@ -327,7 +327,13 @@ def _record_from_envelope(env: dict) -> dict | None:
         "direction": direction,
         "source": env.get("sourceNumber") or env.get("source"),
         "sourceName": env.get("sourceName"),
-        "recipient": data.get("destNumber") if direction == "out" else None,
+        # signal-cli names it destinationNumber (destination is the legacy alias).
+        # This read "destNumber" until v0.11.3, which does not exist — so every
+        # captured outgoing message had recipient null and could not be found
+        # by contact (observed live).
+        "recipient": (data.get("destinationNumber") or data.get("destination") or data.get("destNumber"))
+        if direction == "out"
+        else None,
         "groupId": group,
         "text": text,
         "attachments": attachments,
@@ -386,6 +392,23 @@ def _tool(fn):
 
     return mcp.tool()(wrapper)
 
+
+def _number(value: str | int | None) -> str | None:
+    """A phone number as the E.164 string signal-cli wants.
+
+    AI clients send an all-digit value for an optional parameter as a JSON
+    number (and drop the leading +), which a plain `str | None` rejects with a
+    validation error — observed live on the WhatsApp connector. Accept it and
+    put the + back.
+    """
+    if value is None:
+        return None
+    s = str(value).strip()
+    if s.isdigit():
+        s = "+" + s
+    return s or None
+
+
 @_tool
 def list_contacts() -> list[dict]:
     """List Signal contacts known to the linked account (number, name, profile name)."""
@@ -417,7 +440,7 @@ def list_groups() -> list[dict]:
 
 
 @_tool
-def send_message(message: str, recipient: str | None = None, group_id: str | None = None) -> dict:
+def send_message(message: str, recipient: str | int | None = None, group_id: str | None = None) -> dict:
     """Send a Signal message.
 
     Provide exactly one destination: `recipient` (an E.164 phone number like
@@ -425,6 +448,7 @@ def send_message(message: str, recipient: str | None = None, group_id: str | Non
     group. The message is sent from the user's own Signal account — only send
     what the user asked to send, and nothing else.
     """
+    recipient = _number(recipient)
     if bool(recipient) == bool(group_id):
         raise ValueError("Provide exactly one of `recipient` or `group_id`.")
     params: dict = {"account": ACCOUNT, "message": message}
@@ -433,11 +457,35 @@ def send_message(message: str, recipient: str | None = None, group_id: str | Non
     else:
         params["groupId"] = group_id
     result = RPC.call("send", params)
+    # signal-cli sends no sync message back for what it sent itself, so without
+    # this the AI's own messages never appear in get_recent_messages /
+    # search_messages and conversations read half (observed live).
+    try:
+        CAPTURE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(CAPTURE_PATH, "a", encoding="utf-8") as f:
+            f.write(
+                json.dumps(
+                    {
+                        "timestamp": result.get("timestamp") or int(time.time() * 1000),
+                        "direction": "out",
+                        "source": ACCOUNT,
+                        "sourceName": None,
+                        "recipient": recipient or None,
+                        "groupId": group_id or None,
+                        "text": message,
+                        "attachments": [],
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+    except OSError as e:
+        _log(f"could not record sent message: {e}")
     return {"sent": True, "timestamp": result.get("timestamp")}
 
 
 @_tool
-def get_recent_messages(limit: int = 50, contact: str | None = None, group_id: str | None = None) -> list[dict]:
+def get_recent_messages(limit: int = 50, contact: str | int | None = None, group_id: str | None = None) -> list[dict]:
     """Read the most recent captured Signal messages, newest last.
 
     Optional filters: `contact` (E.164 number — matches sender or recipient of
@@ -445,6 +493,7 @@ def get_recent_messages(limit: int = 50, contact: str | None = None, group_id: s
     this only sees messages captured since the MultiMCP Signal connector was
     first linked and running."""
     RPC.ensure()  # make sure a daemon is receiving before reporting emptiness
+    contact = _number(contact)
     msgs = _read_capture()
     if group_id:
         msgs = [m for m in msgs if m.get("groupId") == group_id]

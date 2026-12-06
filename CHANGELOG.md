@@ -4,6 +4,28 @@ All notable changes to **Google Workspace Manager** (MultiMCP), newest first. Ev
 also a [GitHub Release](https://github.com/taipeiviking/MultiMCP/releases) with the Windows
 installer attached. Versioning is `MAJOR.MINOR.PATCH`.
 
+## v0.11.3 — 2026-12-06
+*Fixes from a full test of every tool in all four connectors.*
+
+### Fixed
+- **No more empty terminal window from Telegram.** When an AI app (rather than this app) was
+  the first to need Telegram, the background helper was started in a way that opened an empty
+  terminal window, which stayed open as long as the helper ran; closing it stopped the helper,
+  so the next Telegram request opened it again. The helper now starts as a single, truly
+  windowless process, from the AI apps and from this app alike.
+- **Signal: messages the AI sends now show up in the history.** `send_message` worked, but the
+  sent message never appeared in `get_recent_messages` / `search_messages`, so conversations
+  read half.
+- **Signal: outgoing messages record who they were sent to.** Messages you sent from your phone
+  were captured without a recipient, so filtering by contact missed them. (Messages captured
+  before this version keep the gap.)
+- **Phone numbers and chat ids made only of digits are accepted.** WhatsApp `list_chats` /
+  `search_messages`, Telegram `search_messages` and Signal `send_message` /
+  `get_recent_messages` rejected an all-digit value ("Input should be a valid string"), because
+  AI apps send those as numbers.
+- **Upgrades stop the Telegram helper in its new form**, so an upgrade does not fail on files
+  it holds open.
+
 ## v0.11.2 — 2026-12-06
 *"Turn off" now really turns WhatsApp off, at once.*
 
