@@ -37,3 +37,6 @@ _SESSION-CONTEXT-*.md
 
 # electron-builder installer output (separate from vite dist/)
 release/
+
+# internal working notes (local only)
+_internal/

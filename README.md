@@ -320,7 +320,6 @@ Notes:
 ```
 SPEC.md                     authoritative design (read this first)
 HELP.md                     end-user guide (opened by the in-app Help button)
-GIT_SETUP.md                git/account/remote notes for this repo
 scripts/dist-build.ps1      elevated packaging helper
 electron/
   main.js                   main process: IPC, tray, autostart, expiry watcher, window
@@ -346,6 +345,10 @@ src/
   App.jsx, components/*      React UI (dashboard, setup, account cards, log viewer)
   styles.css
 ```
+
+## License
+[MIT](LICENSE). The bundled third-party components (`workspace-mcp`, `uv`, signal-cli, a
+Java runtime, `sigtop`, Telethon) keep their own licenses.
 
 ## How it works (one OAuth client, many accounts)
 The transient sign-in server this app launches, and the stdio servers Claude Desktop and

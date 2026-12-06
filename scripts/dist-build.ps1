@@ -2,10 +2,10 @@
 # Run from an Administrator PowerShell (grants SeCreateSymbolicLink so
 # electron-builder can extract its winCodeSign cache). Logs to dist-build.log.
 $ErrorActionPreference = "Continue"
-$root = "C:\Users\alex\git\MultiMCP"
+$root = Split-Path $PSScriptRoot -Parent
 $log  = Join-Path $root "dist-build.log"
 Set-Location $root
-$env:Path = "C:\Users\alex\.local\bin;" + $env:Path
+$env:Path = "$env:USERPROFILE\.local\bin;" + $env:Path
 $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 
 "=== dist build start $(Get-Date -Format o) ===" | Out-File -FilePath $log -Encoding utf8
